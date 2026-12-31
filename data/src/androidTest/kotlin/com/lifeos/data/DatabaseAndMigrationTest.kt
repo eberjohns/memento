@@ -22,11 +22,15 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class DatabaseAndMigrationTest {
 
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val testDbFile = instrumentation.targetContext.getDatabasePath("migration-smoke-test.db")
+
     @get:Rule
     val helper = MigrationTestHelper(
-        instrumentation = InstrumentationRegistry.getInstrumentation(),
-        databaseClass = LifeOsDatabase::class.java,
+        instrumentation = instrumentation,
+        file = testDbFile,
         driver = BundledSQLiteDriver(),
+        databaseClass = LifeOsDatabase::class,
     )
 
     @Test
@@ -50,7 +54,10 @@ class DatabaseAndMigrationTest {
 
     @Test
     fun migrationHarnessCreatesV1Schema() {
-        val connection = helper.createDatabase("migration-smoke-test.db", 1)
+        testDbFile.parentFile?.mkdirs()
+        if (testDbFile.exists()) testDbFile.delete()
+
+        val connection = helper.createDatabase(1)
         connection.execSQL("INSERT INTO app_meta (`key`, `value`) VALUES ('smoke', 'ok')")
         connection.close()
     }
