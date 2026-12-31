@@ -33,6 +33,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -46,6 +47,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
+import com.eberjohns.memento.designsystem.component.MementoCard
+import com.eberjohns.memento.designsystem.component.MementoSectionLabel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -127,7 +130,10 @@ fun PlanScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            TabRow(selectedTabIndex = state.selectedSubTab) {
+            TabRow(
+                selectedTabIndex = state.selectedSubTab,
+                containerColor = MaterialTheme.colorScheme.background,
+            ) {
                 Tab(
                     selected = state.selectedSubTab == 0,
                     onClick = { onSelectSubTab(0) },
@@ -144,6 +150,7 @@ fun PlanScreen(
                     },
                 )
             }
+            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
             if (state.selectedSubTab == 0) {
                 TodayPlanTab(
@@ -202,7 +209,7 @@ private fun TodayPlanTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(LifeOsSpacing.md),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = LifeOsSpacing.md),
         verticalArrangement = Arrangement.spacedBy(LifeOsSpacing.sm),
     ) {
         item(key = "habits_header") {
@@ -212,7 +219,7 @@ private fun TodayPlanTab(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Daily Habits (resets daily)", style = MaterialTheme.typography.titleMedium)
+                MementoSectionLabel("Daily Habits")
                 if (state.habits.isNotEmpty()) {
                     Text(
                         text = "$doneCount/${state.habits.size}",
@@ -441,7 +448,7 @@ private fun CalendarTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = LifeOsSpacing.md, end = LifeOsSpacing.md, top = LifeOsSpacing.sm, bottom = 80.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = LifeOsSpacing.sm, bottom = 80.dp),
         verticalArrangement = Arrangement.spacedBy(LifeOsSpacing.sm),
     ) {
         if (state.pendingProposals.isNotEmpty()) {
@@ -489,9 +496,8 @@ private fun CalendarTab(
 
         // Month Grid Card
         item(key = "month_grid") {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            MementoCard {
                 Column(
-                    modifier = Modifier.padding(LifeOsSpacing.sm),
                     verticalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs),
                 ) {
                     Row(
@@ -631,7 +637,12 @@ private fun CalendarTab(
             }
         } else {
             items(filteredEvents, key = { it.id }) { event ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

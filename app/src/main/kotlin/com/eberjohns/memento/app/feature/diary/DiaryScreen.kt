@@ -12,17 +12,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.eberjohns.memento.designsystem.component.MementoCard
+import com.eberjohns.memento.designsystem.component.MementoSectionLabel
 import com.eberjohns.memento.designsystem.theme.LifeOsSpacing
 import org.koin.androidx.compose.koinViewModel
 import java.text.SimpleDateFormat
@@ -59,10 +64,16 @@ fun DiaryScreen(
 ) {
     val day = state.dayView
     val timeFmt = SimpleDateFormat("HH:mm", Locale.US)
+    val transparentColors = TextFieldDefaults.colors(
+        focusedContainerColor = Color.Transparent,
+        unfocusedContainerColor = Color.Transparent,
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+    )
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(LifeOsSpacing.md),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = LifeOsSpacing.md),
         verticalArrangement = Arrangement.spacedBy(LifeOsSpacing.sm),
     ) {
         item(key = "date_nav") {
@@ -71,7 +82,7 @@ fun DiaryScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedButton(onClick = onPreviousDay) { Text("<") }
+                TextButton(onClick = onPreviousDay) { Text("‹ Prev") }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = state.dayLabel.ifBlank { state.date.ifBlank { "Today" } },
@@ -85,57 +96,60 @@ fun DiaryScreen(
                             Text(
                                 text = state.saveStatus,
                                 style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.padding(
                                     horizontal = LifeOsSpacing.xs,
-                                    vertical = LifeOsSpacing.xxs,
+                                    vertical = 2.dp,
                                 ),
                             )
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(LifeOsSpacing.xxs)) {
-                    OutlinedButton(onClick = onJumpToToday) { Text("Today") }
-                    OutlinedButton(onClick = onNextDay) { Text(">") }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(
+                        onClick = onJumpToToday,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    ) { Text("Today", style = MaterialTheme.typography.labelLarge) }
+                    TextButton(onClick = onNextDay) { Text("Next ›") }
                 }
             }
         }
 
         item(key = "diary_editor") {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(LifeOsSpacing.sm),
-                    verticalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs),
-                ) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs)) {
-                        AssistChip(
-                            onClick = onInsertTimestampBullet,
-                            label = { Text("+ ${timeFmt.format(Date())} - ") },
-                        )
-                    }
-                    OutlinedTextField(
-                        value = state.draftBody,
-                        onValueChange = onBodyChange,
-                        label = { Text("Notepad log (auto-saves)") },
-                        placeholder = { Text("- returned at 2:00, ate appam...") },
-                        minLines = 6,
-                        modifier = Modifier.fillMaxWidth(),
+            MementoCard {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs)) {
+                    AssistChip(
+                        onClick = onInsertTimestampBullet,
+                        label = { Text("+ ${timeFmt.format(Date())} - ") },
                     )
                 }
+                TextField(
+                    value = state.draftBody,
+                    onValueChange = onBodyChange,
+                    placeholder = {
+                        Text(
+                            "- returned at 2:00, ate appam...",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                    minLines = 6,
+                    colors = transparentColors,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
 
         if (day != null) {
             if (day.events.isNotEmpty()) {
                 item(key = "events_hdr") {
-                    Text("Events (${day.events.size})", style = MaterialTheme.typography.titleMedium)
+                    MementoSectionLabel("Events (${day.events.size})")
                 }
                 items(day.events, key = { "ev-${it.id}" }) { ev ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(LifeOsSpacing.sm)) {
-                            Text("${timeFmt.format(Date(ev.startAt))} • ${ev.title}", style = MaterialTheme.typography.bodyLarge)
-                            if (!ev.location.isNullOrBlank()) {
-                                Text(ev.location!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                    MementoCard {
+                        Text("${timeFmt.format(Date(ev.startAt))} • ${ev.title}", style = MaterialTheme.typography.titleSmall)
+                        if (!ev.location.isNullOrBlank()) {
+                            Text(ev.location!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -143,29 +157,28 @@ fun DiaryScreen(
 
             if (day.completions.isNotEmpty()) {
                 item(key = "completions_hdr") {
-                    Text("Completed (${day.completions.size})", style = MaterialTheme.typography.titleMedium)
+                    MementoSectionLabel("Completed (${day.completions.size})")
                 }
                 items(day.completions, key = { "comp-${it.id}" }) { comp ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(LifeOsSpacing.sm)) {
-                            Text("${comp.subjectType}: ${comp.note ?: comp.subjectId}", style = MaterialTheme.typography.bodyMedium)
-                        }
+                    MementoCard {
+                        Text("${comp.subjectType}: ${comp.note ?: comp.subjectId}", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
 
             if (day.notes.isNotEmpty()) {
                 item(key = "notes_hdr") {
-                    Text("Notes captured (${day.notes.size})", style = MaterialTheme.typography.titleMedium)
+                    MementoSectionLabel("Notes (${day.notes.size})")
                 }
                 items(day.notes, key = { "note-${it.id}" }) { note ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(LifeOsSpacing.sm)) {
-                            if (!note.title.isNullOrBlank()) {
-                                Text(note.title!!, style = MaterialTheme.typography.titleSmall)
-                            }
-                            Text("${timeFmt.format(Date(note.occurredAt))} — ${note.body}", style = MaterialTheme.typography.bodyMedium)
+                    MementoCard {
+                        if (!note.title.isNullOrBlank()) {
+                            Text(note.title!!, style = MaterialTheme.typography.titleSmall)
                         }
+                        Text(
+                            text = "${timeFmt.format(Date(note.occurredAt))} — ${note.body}",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
                     }
                 }
             }

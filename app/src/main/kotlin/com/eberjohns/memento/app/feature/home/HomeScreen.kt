@@ -11,16 +11,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,21 +31,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eberjohns.memento.core.model.CaptureMethod
 import com.eberjohns.memento.core.model.Note
 import com.eberjohns.memento.core.model.NoteDetails
 import com.eberjohns.memento.core.model.NoteType
+import com.eberjohns.memento.designsystem.component.MementoCard
+import com.eberjohns.memento.designsystem.component.MementoSectionLabel
 import com.eberjohns.memento.designsystem.theme.LifeOsSpacing
 import com.eberjohns.memento.designsystem.theme.LifeOsTheme
 import org.koin.androidx.compose.koinViewModel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun HomeRoute(
@@ -83,6 +87,13 @@ fun HomeScreen(
     val haptics = LocalHapticFeedback.current
     var showTitleField by remember(state.draftTitle) { mutableStateOf(state.draftTitle.isNotBlank()) }
 
+    val transparentColors = TextFieldDefaults.colors(
+        focusedContainerColor = Color.Transparent,
+        unfocusedContainerColor = Color.Transparent,
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+    )
+
     LaunchedEffect(autoFocusCapture) {
         if (autoFocusCapture) {
             focusRequester.requestFocus()
@@ -91,126 +102,126 @@ fun HomeScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(LifeOsSpacing.md),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = LifeOsSpacing.md),
         verticalArrangement = Arrangement.spacedBy(LifeOsSpacing.sm),
     ) {
         item(key = "capture_box") {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(LifeOsSpacing.sm),
-                    verticalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs),
-                ) {
-                    if (showTitleField) {
-                        OutlinedTextField(
-                            value = state.draftTitle,
-                            onValueChange = onDraftTitleChange,
-                            label = { Text("Title (optional)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    OutlinedTextField(
-                        value = state.draftBody,
-                        onValueChange = onDraftBodyChange,
-                        label = { Text("Capture a thought") },
-                        placeholder = { Text("Type anything. It saves instantly.") },
-                        minLines = 3,
-                        maxLines = 6,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(focusRequester),
-                    )
-                    if (state.hashQuery != null) {
-                        val query = state.hashQuery
-                        val matching = state.allTags.filter {
-                            query.isBlank() || it.name.contains(query, ignoreCase = true)
-                        }
-                        val exactExists = state.allTags.any { it.name.equals(query, ignoreCase = true) }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs)) {
-                            matching.take(6).forEach { tag ->
-                                FilterChip(
-                                    selected = tag.id in state.confirmedTagIds,
-                                    onClick = { onConfirmTag(tag.id) },
-                                    label = { Text("#${tag.name}") },
-                                )
-                            }
-                            if (query.isNotBlank() && !exactExists) {
-                                AssistChip(
-                                    onClick = { onCreateTag(query) },
-                                    label = { Text("Create #$query?") },
-                                )
-                            }
-                        }
-                    } else if (state.confirmedTagIds.isNotEmpty()) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs)) {
-                            state.allTags.filter { it.id in state.confirmedTagIds }.forEach { tag ->
-                                FilterChip(
-                                    selected = true,
-                                    onClick = { onConfirmTag(tag.id) },
-                                    label = { Text("#${tag.name}") },
-                                )
-                            }
-                        }
-                    }
-                    if (state.errorMessage != null) {
-                        Text(
-                            text = state.errorMessage,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    Row(
+            MementoCard {
+                if (showTitleField) {
+                    TextField(
+                        value = state.draftTitle,
+                        onValueChange = onDraftTitleChange,
+                        placeholder = { Text("Title", style = MaterialTheme.typography.titleMedium) },
+                        textStyle = MaterialTheme.typography.titleMedium,
+                        singleLine = true,
+                        colors = transparentColors,
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs)) {
+                    )
+                    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                }
+                TextField(
+                    value = state.draftBody,
+                    onValueChange = onDraftBodyChange,
+                    placeholder = {
+                        Text(
+                            "What's on your mind?",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                    minLines = 3,
+                    maxLines = 8,
+                    colors = transparentColors,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester),
+                )
+                if (state.hashQuery != null) {
+                    val query = state.hashQuery
+                    val matching = state.allTags.filter {
+                        query.isBlank() || it.name.contains(query, ignoreCase = true)
+                    }
+                    val exactExists = state.allTags.any { it.name.equals(query, ignoreCase = true) }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs)) {
+                        matching.take(6).forEach { tag ->
                             FilterChip(
-                                selected = showTitleField,
-                                onClick = { showTitleField = !showTitleField },
-                                label = { Text("+ Title") },
+                                selected = tag.id in state.confirmedTagIds,
+                                onClick = { onConfirmTag(tag.id) },
+                                label = { Text("#${tag.name}") },
                             )
+                        }
+                        if (query.isNotBlank() && !exactExists) {
                             AssistChip(
-                                onClick = {
-                                    val nowStr = SimpleDateFormat("HH:mm", Locale.US).format(Date())
-                                    val prefix = if (state.draftBody.isBlank() || state.draftBody.endsWith("\n")) "" else "\n"
-                                    onDraftBodyChange("${state.draftBody}$prefix$nowStr - ")
-                                },
-                                label = { Text("+ Time") },
+                                onClick = { onCreateTag(query) },
+                                label = { Text("Create #$query?") },
                             )
                         }
-                        Button(
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSaveNote()
-                            },
-                            enabled = state.draftBody.isNotBlank() && !state.isSaving,
-                        ) {
-                            Text(if (state.isSaving) "Saving..." else "Save")
+                    }
+                } else if (state.confirmedTagIds.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs)) {
+                        state.allTags.filter { it.id in state.confirmedTagIds }.forEach { tag ->
+                            FilterChip(
+                                selected = true,
+                                onClick = { onConfirmTag(tag.id) },
+                                label = { Text("#${tag.name}") },
+                            )
                         }
+                    }
+                }
+                if (state.errorMessage != null) {
+                    Text(
+                        text = state.errorMessage,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Spacer(modifier = Modifier.height(LifeOsSpacing.xs))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs)) {
+                        FilterChip(
+                            selected = showTitleField,
+                            onClick = { showTitleField = !showTitleField },
+                            label = { Text("+ Title") },
+                        )
+                        AssistChip(
+                            onClick = {
+                                val nowStr = SimpleDateFormat("HH:mm", Locale.US).format(Date())
+                                val prefix = if (state.draftBody.isBlank() || state.draftBody.endsWith("\n")) "" else "\n"
+                                onDraftBodyChange("${state.draftBody}$prefix$nowStr - ")
+                            },
+                            label = { Text("+ Time") },
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSaveNote()
+                        },
+                        enabled = state.draftBody.isNotBlank() && !state.isSaving,
+                        shape = MaterialTheme.shapes.large,
+                    ) {
+                        Text(if (state.isSaving) "Saving" else "Save")
                     }
                 }
             }
         }
 
         item(key = "recent_header") {
-            Text(
-                text = "Recent notes",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = LifeOsSpacing.xs),
-            )
+            MementoSectionLabel("Recent")
         }
 
         if (state.recentNotes.isEmpty()) {
             item(key = "empty_state") {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(LifeOsSpacing.md)) {
-                        Text(
-                            text = "Type anything. It saves instantly.",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                MementoCard(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)) {
+                    Text(
+                        text = "Type anything. It saves instantly.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         } else {
@@ -230,46 +241,45 @@ private fun NoteSummaryCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
+    val timeFmt = remember { SimpleDateFormat("MMM d • HH:mm", Locale.US) }
+    MementoCard(
+        modifier = modifier.clickable(onClick = onClick),
     ) {
-        Column(modifier = Modifier.padding(LifeOsSpacing.md)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (!note.title.isNullOrBlank()) {
-                    Text(
-                        text = note.title!!,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                } else {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
-                if (note.pinned) {
-                    Text(
-                        text = "Pinned",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-            if (!note.title.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(LifeOsSpacing.xxs))
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                text = note.body,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 3,
+                text = timeFmt.format(Date(note.occurredAt)),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (note.pinned) {
+                Text(
+                    text = "PINNED",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        if (!note.title.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(LifeOsSpacing.xxs))
+            Text(
+                text = note.title!!,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        Spacer(modifier = Modifier.height(LifeOsSpacing.xxs))
+        Text(
+            text = note.body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
