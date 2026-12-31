@@ -486,6 +486,7 @@ class RoomIntakeRepository(
         startAt: Long,
         tz: String,
         location: String?,
+        notes: String?,
         category: String,
         reminderMinutesBefore: Int?,
     ): Event {
@@ -496,7 +497,7 @@ class RoomIntakeRepository(
             tz = tz,
             category = category,
             location = location,
-            notes = proposal?.sourceText,
+            notes = notes?.takeIf { it.isNotBlank() } ?: proposal?.sourceText,
             attachmentUri = proposal?.attachmentUri,
             reminderMinutesBefore = reminderMinutesBefore,
         )

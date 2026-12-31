@@ -87,6 +87,7 @@ interface IntakeRepository {
         startAt: Long,
         tz: String,
         location: String?,
+        notes: String? = null,
         category: String = "event",
         reminderMinutesBefore: Int? = 30,
     ): Event

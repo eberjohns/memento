@@ -238,6 +238,7 @@ class PlanViewModel(
         title: String,
         startAtMs: Long,
         location: String?,
+        description: String?,
         category: String = proposal.category,
     ) {
         viewModelScope.launch {
@@ -247,6 +248,7 @@ class PlanViewModel(
                 startAt = startAtMs,
                 tz = TimeZone.getDefault().id,
                 location = location,
+                notes = description,
                 category = category,
                 reminderMinutesBefore = 30,
             )

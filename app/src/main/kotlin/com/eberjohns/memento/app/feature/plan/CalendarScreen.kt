@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -120,7 +121,7 @@ fun CalendarScreen(
     onUpdateEventStatus: (String, String) -> Unit,
     onRescheduleEvent: (String, Long) -> Unit,
     onDeleteEvent: (String) -> Unit,
-    onConfirmProposal: (Proposal, String, Long, String?, String) -> Unit,
+    onConfirmProposal: (Proposal, String, Long, String?, String?, String) -> Unit,
     onDismissProposal: (String) -> Unit,
     onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -233,65 +234,12 @@ fun CalendarScreen(
             item(key = "proposals_section") {
                 MementoSectionLabel("Shared Proposals (${state.pendingProposals.size})")
                 state.pendingProposals.forEach { proposal ->
-                    var editTitle by remember(proposal.id) { mutableStateOf(proposal.title) }
-                    var editLocation by remember(proposal.id) { mutableStateOf(proposal.location ?: "") }
-                    var editCategory by remember(proposal.id) { mutableStateOf(proposal.category) }
-                    val startMs = proposal.startAt ?: (System.currentTimeMillis() + 3_600_000L)
-
-                    MementoCard(modifier = Modifier.padding(bottom = 8.dp)) {
-                        Text(
-                            text = "Shared Event",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        AttachmentImagePreview(proposal.attachmentUri)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        OutlinedTextField(
-                            value = editTitle,
-                            onValueChange = { editTitle = it },
-                            label = { Text("Title") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        OutlinedTextField(
-                            value = editLocation,
-                            onValueChange = { editLocation = it },
-                            label = { Text("Location (optional)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            EVENT_CATEGORIES.forEach { cat ->
-                                FilterChip(
-                                    selected = editCategory == cat,
-                                    onClick = { editCategory = cat },
-                                    label = { Text(cat.replaceFirstChar { it.uppercase() }) },
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = fullDateFmt.format(Date(startMs)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = {
-                                onConfirmProposal(proposal, editTitle, startMs, editLocation.ifBlank { null }, editCategory)
-                            }) {
-                                Text("Add to Calendar")
-                            }
-                            TextButton(onClick = { onDismissProposal(proposal.id) }) {
-                                Text("Dismiss")
-                            }
-                        }
-                    }
+                    ProposalReviewCard(
+                        proposal = proposal,
+                        dateFmt = dateFmt,
+                        onConfirm = onConfirmProposal,
+                        onDismiss = onDismissProposal,
+                    )
                 }
             }
         }
@@ -538,6 +486,160 @@ fun CalendarScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ProposalReviewCard(
+    proposal: Proposal,
+    dateFmt: SimpleDateFormat,
+    onConfirm: (Proposal, String, Long, String?, String?, String) -> Unit,
+    onDismiss: (String) -> Unit,
+) {
+    val initialCal = remember(proposal.id) {
+        Calendar.getInstance().apply {
+            timeInMillis = proposal.startAt ?: (System.currentTimeMillis() + 3_600_000L)
+        }
+    }
+    var editTitle by remember(proposal.id) { mutableStateOf(proposal.title) }
+    var editLocation by remember(proposal.id) { mutableStateOf(proposal.location ?: "") }
+    var editDescription by remember(proposal.id) { mutableStateOf(proposal.sourceText ?: "") }
+    var editCategory by remember(proposal.id) { mutableStateOf(proposal.category) }
+    var selectedDateMs by remember(proposal.id) { mutableStateOf(initialCal.timeInMillis) }
+    var selectedHour by remember(proposal.id) { mutableStateOf(initialCal.get(Calendar.HOUR_OF_DAY)) }
+    var selectedMinute by remember(proposal.id) { mutableStateOf(initialCal.get(Calendar.MINUTE)) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+
+    MementoCard(modifier = Modifier.padding(bottom = 8.dp)) {
+        Text(
+            text = "Shared Event",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        AttachmentImagePreview(proposal.attachmentUri)
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = editTitle,
+            onValueChange = { editTitle = it },
+            label = { Text("Title") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(
+                onClick = { showDatePicker = true },
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(dateFmt.format(Date(selectedDateMs)))
+            }
+            OutlinedButton(
+                onClick = { showTimePicker = true },
+                modifier = Modifier.weight(1f),
+            ) {
+                Text("%02d:%02d".format(selectedHour, selectedMinute))
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        OutlinedTextField(
+            value = editLocation,
+            onValueChange = { editLocation = it },
+            label = { Text("Location (optional)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        OutlinedTextField(
+            value = editDescription,
+            onValueChange = { editDescription = it },
+            label = { Text("Description") },
+            minLines = 2,
+            maxLines = 5,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            EVENT_CATEGORIES.forEach { cat ->
+                FilterChip(
+                    selected = editCategory == cat,
+                    onClick = { editCategory = cat },
+                    label = { Text(cat.replaceFirstChar { it.uppercase() }) },
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                enabled = editTitle.isNotBlank(),
+                onClick = {
+                    val cal = Calendar.getInstance().apply {
+                        timeInMillis = selectedDateMs
+                        set(Calendar.HOUR_OF_DAY, selectedHour)
+                        set(Calendar.MINUTE, selectedMinute)
+                        set(Calendar.SECOND, 0)
+                        set(Calendar.MILLISECOND, 0)
+                    }
+                    onConfirm(
+                        proposal,
+                        editTitle,
+                        cal.timeInMillis,
+                        editLocation.ifBlank { null },
+                        editDescription.ifBlank { null },
+                        editCategory,
+                    )
+                },
+            ) {
+                Text("Add to Calendar")
+            }
+            TextButton(onClick = { onDismiss(proposal.id) }) {
+                Text("Dismiss")
+            }
+        }
+    }
+
+    if (showDatePicker) {
+        val dpState = rememberDatePickerState(initialSelectedDateMillis = selectedDateMs)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    dpState.selectedDateMillis?.let { selectedDateMs = it }
+                    showDatePicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+            },
+        ) {
+            DatePicker(state = dpState)
+        }
+    }
+
+    if (showTimePicker) {
+        val tpState = rememberTimePickerState(initialHour = selectedHour, initialMinute = selectedMinute)
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text("Time") },
+            text = { TimePicker(state = tpState) },
+            confirmButton = {
+                TextButton(onClick = {
+                    selectedHour = tpState.hour
+                    selectedMinute = tpState.minute
+                    showTimePicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) { Text("Cancel") }
+            },
+        )
+    }
+}
+
 @Composable
 private fun AttachmentImagePreview(path: String?) {
     if (path.isNullOrBlank()) return
@@ -547,16 +649,36 @@ private fun AttachmentImagePreview(path: String?) {
             if (f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null
         }.getOrNull()
     } ?: return
+    var showFullImage by remember { mutableStateOf(false) }
+
     Spacer(modifier = Modifier.height(8.dp))
     Image(
         bitmap = bitmap.asImageBitmap(),
-        contentDescription = "Event attachment",
-        contentScale = ContentScale.Crop,
+        contentDescription = "Event attachment (tap to enlarge)",
+        contentScale = ContentScale.Fit,
         modifier = Modifier
             .fillMaxWidth()
-            .height(140.dp)
-            .clip(RoundedCornerShape(8.dp)),
+            .heightIn(max = 320.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable { showFullImage = true },
     )
+
+    if (showFullImage) {
+        AlertDialog(
+            onDismissRequest = { showFullImage = false },
+            text = {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = "Full event attachment",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showFullImage = false }) { Text("Close") }
+            },
+        )
+    }
 }
 
 @Composable
@@ -590,6 +712,12 @@ private fun EventActionDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (!event.notes.isNullOrBlank()) {
+                    Text(
+                        text = event.notes!!,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 AttachmentImagePreview(event.attachmentUri)
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(
