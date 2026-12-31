@@ -72,6 +72,8 @@ private enum class TopLevelTab(
 fun LifeOsShell(
     deviceId: String?,
     sharedProposalTick: Int = 0,
+    requestedTab: String? = null,
+    requestedTabTick: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
@@ -89,6 +91,21 @@ fun LifeOsShell(
             navController.popBackStack("main", inclusive = false)
             pagerState.animateScrollToPage(TopLevelTab.Calendar.ordinal)
             snackbarHostState.showSnackbar("Shared event ready in Calendar")
+        }
+    }
+
+    LaunchedEffect(requestedTabTick) {
+        if (requestedTabTick > 0 && requestedTab != null) {
+            val targetPage = when (requestedTab) {
+                "home" -> TopLevelTab.Home.ordinal
+                "notes" -> TopLevelTab.Notes.ordinal
+                "calendar" -> TopLevelTab.Calendar.ordinal
+                "habits" -> TopLevelTab.Habits.ordinal
+                "diary" -> TopLevelTab.Diary.ordinal
+                else -> TopLevelTab.Home.ordinal
+            }
+            navController.popBackStack("main", inclusive = false)
+            pagerState.animateScrollToPage(targetPage)
         }
     }
 

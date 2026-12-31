@@ -40,11 +40,14 @@ class MainActivity : ComponentActivity() {
     private val clock: Clock by inject()
 
     private var sharedProposalTick by mutableIntStateOf(0)
+    private var requestedTab by mutableStateOf<String?>(null)
+    private var requestedTabTick by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val createStartNs = System.nanoTime()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleWidgetTab(intent)
         handleIncomingShare(intent)
 
         setContent {
@@ -71,6 +74,8 @@ class MainActivity : ComponentActivity() {
                     LifeOsShell(
                         deviceId = deviceId,
                         sharedProposalTick = sharedProposalTick,
+                        requestedTab = requestedTab,
+                        requestedTabTick = requestedTabTick,
                     )
                 }
             }
@@ -80,7 +85,17 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleWidgetTab(intent)
         handleIncomingShare(intent)
+    }
+
+    private fun handleWidgetTab(intent: Intent?) {
+        val tab = intent?.getStringExtra(
+            com.eberjohns.memento.app.widget.QuickCaptureWidgetProvider.EXTRA_TAB
+        ) ?: return
+        requestedTab = tab
+        requestedTabTick += 1
+        intent.removeExtra(com.eberjohns.memento.app.widget.QuickCaptureWidgetProvider.EXTRA_TAB)
     }
 
     private fun handleIncomingShare(intent: Intent?) {
