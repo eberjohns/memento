@@ -77,3 +77,10 @@ Done:
 - Updated `app/src/main/res/values/strings.xml` (`app_name = Memento`) and `docs/spikes/S04-design-tokens.md`
 Next:
 - Waiting for developer's S02 (share/OCR) and S03 (MIUI reminders) phone test results, then wrap up Slice 00 review (`request-review`).
+
+## 2026-12-31 16:53  Slice 00  Wrap-up and review request
+Done:
+- Recorded developer's S02 (WhatsApp image+caption & OCR worked) and S03 (+1 min alarm fired) phone test results
+- Updated `progress/checklists/slice-00.md`, `progress/ROADMAP.md` (marked Slice 00 `[~]`), and created `progress/reviews/slice-00.md`
+Next:
+- Developer to send `progress/reviews/slice-00.md` to Claude for Slice 00 checkpoint review; then merge `slice-00-foundation` to `main`, tag `slice-00-done`, and start Slice 01.

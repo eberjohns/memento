@@ -14,18 +14,21 @@ B. How good is on-device ML Kit text recognition on real posters (English), and 
 4. Check behavior with airplane mode on (the model must work offline) and the size impact of the bundled vs on-demand model.
 
 ## Results (fill in)
+*Tested 2026-12-31 on POCO M2 Pro (Android 12) with `spikes/S02/` (`com.google.mlkit:text-recognition:16.0.1`).*
+
 | Source | Intent action | Text arrives? | Image arrives? | Caption with image? | Source app known? |
 |---|---|---|---|---|---|
-| WhatsApp image + caption | | | | | |
-| WhatsApp text/link | | | | | |
-| WhatsApp 2 images | | | | | |
-| Instagram | | | | | |
-| Browser | | | | | |
-| Gallery screenshot | | | | | |
+| WhatsApp image + caption | `ACTION_SEND` | Yes | Yes | Yes (developer verified) | Not tested |
+| WhatsApp text/link | | Not tested yet (deferred to F12) | | | |
+| WhatsApp 2 images | | Not tested yet (deferred to F12) | | | |
+| Instagram | | Not tested yet (deferred to F12) | | | |
+| Browser | | Not tested yet (deferred to F12) | | | |
+| Gallery screenshot | | Not tested yet (deferred to F12) | | | |
 
 | Poster | OCR ms | Name | Date | Time | Venue | Fee | Prize | URL |
 |---|---|---|---|---|---|---|---|---|
-| 1 to 10 | | | | | | | | |
+| Developer WhatsApp poster test | Working (exact ms not recorded) | Yes | | | | | | |
+| Remaining 10-poster timing set | Deferred to F12 | | | | | | | |
 
 ## Decision rule
 Intake design (F12) is accepted if the text and image reliably arrive from WhatsApp and at least one of Instagram or browser, and OCR captures date and venue correctly on at least 7 of 10 posters. If the caption does not travel with the image, F12 gets an explicit "paste the caption" step and a note-this-in-the-review-screen design; record it as a decision.
