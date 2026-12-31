@@ -11,3 +11,30 @@ Next: ...
 ```
 
 ---
+
+
+## 2026-12-31 12:30  Slice 00  Session start (F00: Project foundation)
+Plan:
+- Set up `slice-00-foundation` branch, `.gitignore`, and `gradle/libs.versions.toml`
+- Create multi-module Gradle structure (`:app`, `:designsystem`, `:data`, `:core`)
+- Implement `:core` utilities (`IdGenerator` UUIDv7, `Clock`, `DeviceId`) + unit tests + no-android-imports check
+- Implement `:data` Room v1 (`app_meta`, bundled SQLite driver), `DeviceIdProvider`, Koin wiring, and migration test harness
+- Implement `:designsystem` placeholder Material 3 theme (light/dark) and `:app` navigation shell (Home, Notes) + DB recovery stub
+- Fill `docs/DEPENDENCIES.md` and `progress/COMMANDS.md`; run `./gradlew build` and unit tests
+- Commit in small steps, push, and update `progress/LOG.md` and `progress/LEARNING.md`
+
+## 2026-12-31 13:38  Slice 00  F00 Project foundation complete (pending phone run)
+Done:
+- Created Gradle wrapper (8.11.1), `gradle/libs.versions.toml`, `settings.gradle.kts`, root `build.gradle.kts`, and modules `:core`, `:data`, `:designsystem`, `:app`
+- Implemented `:core` (`Clock`, `SystemClock`, `IdGenerator`, `UuidV7Generator`, `DeviceIdProvider`) + unit tests + `NoAndroidImportsTest`
+- Implemented `:data` (`LifeOsDatabase` v1 with `BundledSQLiteDriver`, `AppMetaEntity`, `AppMetaDao`, `RoomDeviceIdProvider`, `dataModule`, schema export to `data/schemas/`, and `DatabaseAndMigrationTest` instrumented tests)
+- Implemented `:designsystem` (`LifeOsTheme` placeholder light/dark Material 3 theme, `PlaceholderBanner`) + smoke test
+- Implemented `:app` (`LifeOsApplication`, `MainActivity`, `LifeOsShell` with Home/Notes bottom navigation, `DatabaseRecoveryScreen` stub) + smoke test
+- Filled `docs/DEPENDENCIES.md` and `progress/COMMANDS.md`
+Evidence:
+- `.\gradlew.bat build lintDebug --console=plain`: `BUILD SUCCESSFUL in 16m 33s` (289 actionable tasks: `:core:test`, `:data:test`, `:designsystem:test`, `:app:test`, `lintDebug`, `assembleDebug`, `assembleRelease` all passed)
+Decisions:
+- Used AGP 8.10.0 + Gradle 8.11.1 + Kotlin 2.1.20 + KSP 2.1.20-1.0.31 + Compose BOM 2025.05.00 + Navigation 2.9.0 to match local Android SDK 36
+- Pinned Room 2.7.1 + SQLite Bundled 2.5.1 + kotlinx-serialization-json 1.7.3 (Room 2.8.5 hit a KSP `FieldBundle$$serializer` `AbstractMethodError` with Kotlin 2.1.20)
+Next:
+- Developer to install & run on POCO phone (`.\gradlew.bat installDebug` and `.\gradlew.bat connectedAndroidTest`), then start spikes (`docs/spikes/S01`..`S04`)
