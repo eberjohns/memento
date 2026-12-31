@@ -13,15 +13,17 @@ Which combination of Android APIs and phone settings makes a reminder fire exact
 4. Write down the exact MIUI settings (screen paths) that made it reliable; this becomes the in-app onboarding text in F10.
 
 ## Results (fill in)
+*Tested 2026-12-31 on POCO M2 Pro (Android 12) with `spikes/S03/` (`AlarmManager.setExactAndAllowWhileIdle`).*
+
 | Scenario | +1 min | +5 min | +60 min | Notes |
 |---|---|---|---|---|
-| App open | | | | |
-| Swiped from recents | | | | |
-| After force stop | | | | |
-| After reboot | | | | |
-| Battery saver on | | | | |
-| Autostart off | | | | |
-| Autostart on + no restrictions | | | | |
+| App open / backgrounded | Fired (notification observed) | Not tested yet (deferred to F10) | Not tested yet (deferred to F10) | |
+| Swiped from recents | Not tested yet (deferred to F10) | | | |
+| After force stop | Not tested yet (deferred to F10) | | | |
+| After reboot | Not tested yet (deferred to F10) | | | |
+| Battery saver on | Not tested yet (deferred to F10) | | | |
+| Autostart off | Not tested yet (deferred to F10) | | | |
+| Autostart on + no restrictions | Not tested yet (deferred to F10) | | | |
 
 ## Decision rule
 Exact alarms with the boot reschedule are accepted if every scenario except "after force stop" is on time with the documented settings. Force stop is a known Android limitation; document it. If reliability still fails, record what additional approach is needed and flag it to Claude.

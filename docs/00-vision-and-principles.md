@@ -2,7 +2,7 @@
 
 **One connected record of your life and work, that tells you what to do next.**
 
-LifeOS is a personal "life graph" for one person. Notes, habits, tasks, events, jobs, places, files, expenses and diary days are all records, connected by links. Because everything is linked, finding things is easy, a day can be reconstructed automatically, and giving context to an AI is one tap.
+Memento is a personal "life graph" for one person. Notes, habits, tasks, events, jobs, places, files, expenses and diary days are all records, connected by links. Because everything is linked, finding things is easy, a day can be reconstructed automatically, and giving context to an AI is one tap.
 
 ## Who and what
 - One user (the developer), daily use. Android phone first (POCO M2 Pro, Android 12+). A Windows laptop app and sync come after the phone app is solid.

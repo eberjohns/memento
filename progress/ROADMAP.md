@@ -6,7 +6,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done and reviewed.
 
 | Done | Slice | Title | Features | Checkpoint |
 |---|---|---|---|---|
-| [ ] | 00 | Foundation and spikes | F00, S01, S02, S03, S04 | YES |
+| [x] | 00 | Foundation and spikes | F00, S01, S02, S03, S04 | YES |
 | [ ] | 01 | Capture, search, backup | F01, F02, F03 |  |
 | [ ] | 02 | Graph core | F04 | YES |
 | [ ] | 03 | Habits, checklists, tasks | F05, F06 |  |

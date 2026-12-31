@@ -4,7 +4,7 @@
 **Time box:** about half a day. **Output type:** a small themed gallery inside `:designsystem` (not a feature).
 
 ## Question
-What accent color, typography and component style make LifeOS feel calm and good on the phone, in light and dark?
+What accent color, typography and component style make Memento feel calm and good on the phone, in light and dark?
 
 ## Procedure
 1. In `:designsystem` create the Material 3 theme with tokens from the UX doc (color scheme from one seed, type scale, spacing constants, shapes, motion durations).
@@ -18,3 +18,8 @@ The developer chooses the look and name; the agent presents options and records 
 
 ## Output
 Final seed color and fonts recorded in the UX doc; product name decision (or explicit "later") in `progress/ROADMAP.md`.
+
+**Decision (2026-12-31):**
+- **Seed palette:** **Sage** (`#1B6B5A`, light & dark Material 3 schemes in `:designsystem`)
+- **Product name:** **Memento**
+- **UI polish:** Deferred until core features are built; keep the clean Sage Material 3 tokens for now.

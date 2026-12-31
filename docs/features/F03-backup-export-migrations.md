@@ -11,8 +11,11 @@
 The data is never trapped or lost: automatic pre-migration backup, one-tap manual backup, a tested restore, and a documented JSON export.
 
 ## In scope
-- Pre-migration backup (keep last 5; abort migration if the backup fails) and the recovery screen
-- Manual 'Back up now' producing one `.lifeos` archive (zip: `manifest.json`, one JSON file per entity, `attachments/` later)
+- Pre-migration backup (keep last 5; abort migration if the backup fails) and the recovery screen:
+  - Uses `VACUUM INTO` or a full WAL checkpoint (`PRAGMA wal_checkpoint(TRUNCATE)`) before copying
+  - Runs `PRAGMA integrity_check` on the backup copy before proceeding
+  - Only runs when the database version is actually changing (not on normal app launches)
+- Manual 'Back up now' producing one `.memento` archive (zip: `manifest.json`, one JSON file per entity, `attachments/` later)
 - Versioned export format with checksums; `docs/export-format.md`
 - Restore (replace mode) with preview of counts and a final confirmation; automatic pre-restore backup
 - Save/share the archive through the Android share sheet or Storage Access Framework
@@ -55,7 +58,7 @@ The data is never trapped or lost: automatic pre-migration backup, one-tap manua
 ## Tests required
 - Round trip for every entity present
 - Archive validation tests (bad checksum, missing manifest, future version)
-- Migration backup test
+- Migration backup test with uncheckpointed WAL data (verifying `VACUUM INTO` / WAL checkpoint + `PRAGMA integrity_check` on the copy)
 
 ## Manual check by the developer
 - Make a backup, restore it on a spare install or emulator, confirm your real notes appear

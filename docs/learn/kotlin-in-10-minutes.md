@@ -1,7 +1,7 @@
 # Kotlin in 10 minutes (only what this project uses)
 
 ```kotlin
-val name = "LifeOS"          // val = cannot be reassigned
+val name = "Memento"          // val = cannot be reassigned
 var count = 0                // var = can change
 fun greet(who: String): String = "Hello, $who"   // function, string template
 

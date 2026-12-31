@@ -3,7 +3,7 @@
 Prerequisite: the Android Studio project shell exists in this folder, the pack is merged in, and it ran "Hello Android" on your phone (see `GETTING-STARTED.md`). Paste into Antigravity:
 
 ---
-You are building LifeOS with me. I am a beginner in Kotlin and Android, so follow `.agents/rules/05-teaching-mode.md`: explain in plain words, define new terms, tell me how to run things.
+You are building Memento with me. I am a beginner in Kotlin and Android, so follow `.agents/rules/05-teaching-mode.md`: explain in plain words, define new terms, tell me how to run things.
 
 Read, in order: `AGENTS.md`, everything in `.agents/rules/`, `docs/INDEX.md`, `progress/CURRENT.md`, `progress/checklists/slice-00.md`, `docs/features/F00-project-foundation.md`. Read nothing else yet.
 

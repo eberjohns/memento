@@ -8,7 +8,7 @@ Related ADRs: 0001, 0009.
 
 ## On the phone
 - App-private storage for the database, attachments and backups (not world-readable). Exports and backups leave the app only when the user chooses where (Storage Access Framework or share sheet).
-- `android:allowBackup` decision recorded in an ADR; default off for now so data does not silently leave via cloud backup. Our own `.lifeos` archive is the backup path.
+- `android:allowBackup` decision recorded in an ADR; default off for now so data does not silently leave via cloud backup. Our own `.memento` archive is the backup path.
 - Secrets (future device tokens, OAuth tokens) in Android Keystore-backed storage, never in SQLite, logs, exports, or git.
 - Optional app lock (biometric) is on the backlog; design screens so it can be added.
 - `FileProvider` for sharing files; no `file://` URIs; sanitize file names; never auto-open received files.

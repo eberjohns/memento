@@ -1,7 +1,7 @@
 # Message to Claude: I am stuck
 
 ---
-LifeOS: stuck on <problem> (Slice NN, feature F##).
+Memento: stuck on <problem> (Slice NN, feature F##).
 Repo: <github link>. Relevant files: <paths>.
 Expected: <...>. What happens: <paste the first red error lines, or describe>.
 What Antigravity tried: <summary from progress/LOG.md>.
