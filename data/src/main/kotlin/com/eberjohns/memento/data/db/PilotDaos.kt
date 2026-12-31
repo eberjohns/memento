@@ -174,14 +174,47 @@ interface EventDao {
     @Query("SELECT * FROM events WHERE deleted_at IS NULL ORDER BY start_at ASC")
     fun observeAllEvents(): Flow<List<EventEntity>>
 
+    @Query("SELECT * FROM events WHERE id = :id AND deleted_at IS NULL LIMIT 1")
+    suspend fun getEventById(id: String): EventEntity?
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertEvent(event: EventEntity)
+
+    @Query(
+        """
+        UPDATE events
+        SET status = :status, updated_at = :updatedAt, device_id = :deviceId, rev = rev + 1
+        WHERE id = :id
+        """
+    )
+    suspend fun updateStatus(id: String, status: String, updatedAt: Long, deviceId: String)
+
+    @Query(
+        """
+        UPDATE events
+        SET start_at = :startAt, status = 'confirmed', updated_at = :updatedAt, device_id = :deviceId, rev = rev + 1
+        WHERE id = :id
+        """
+    )
+    suspend fun reschedule(id: String, startAt: Long, updatedAt: Long, deviceId: String)
+
+    @Query(
+        """
+        UPDATE events
+        SET deleted_at = :deletedAt, updated_at = :updatedAt, device_id = :deviceId, rev = rev + 1
+        WHERE id = :id
+        """
+    )
+    suspend fun softDelete(id: String, deletedAt: Long, updatedAt: Long, deviceId: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertReminder(reminder: ReminderEntity)
 
     @Query("SELECT * FROM reminders WHERE status = 'pending' ORDER BY fire_at ASC")
     suspend fun getPendingReminders(): List<ReminderEntity>
+
+    @Query("UPDATE reminders SET status = 'cancelled' WHERE subject_id = :subjectId AND status = 'pending'")
+    suspend fun cancelRemindersForSubject(subjectId: String)
 
     @Query("UPDATE reminders SET status = 'fired' WHERE id = :id")
     suspend fun markReminderFired(id: String)

@@ -47,6 +47,7 @@ interface DiaryRepository {
 
 interface EventRepository {
     fun observeAllEvents(): Flow<List<Event>>
+    suspend fun getEventById(id: String): Event?
     suspend fun createEvent(
         title: String,
         startAt: Long,
@@ -54,10 +55,15 @@ interface EventRepository {
         tz: String,
         allDay: Boolean = false,
         eventType: String = "personal",
+        category: String = "personal",
         location: String? = null,
         notes: String? = null,
+        attachmentUri: String? = null,
         reminderMinutesBefore: Int? = 30,
     ): Event
+    suspend fun updateEventStatus(id: String, status: String)
+    suspend fun rescheduleEvent(id: String, newStartAt: Long, reminderMinutesBefore: Int? = 30)
+    suspend fun softDeleteEvent(id: String)
     suspend fun getPendingReminders(): List<Reminder>
     suspend fun markReminderFired(id: String)
 }
@@ -72,6 +78,8 @@ interface IntakeRepository {
         parsedTitle: String,
         parsedStartAt: Long?,
         parsedLocation: String?,
+        category: String = "event",
+        attachmentUri: String? = null,
     ): Proposal
     suspend fun confirmProposalToEvent(
         proposalId: String,
@@ -79,6 +87,7 @@ interface IntakeRepository {
         startAt: Long,
         tz: String,
         location: String?,
+        category: String = "event",
         reminderMinutesBefore: Int? = 30,
     ): Event
     suspend fun dismissProposal(proposalId: String)

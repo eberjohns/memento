@@ -29,8 +29,10 @@ data class Event(
     val allDay: Boolean,
     val eventType: String,
     val status: String,
+    val category: String = "personal",
     val location: String?,
     val notes: String?,
+    val attachmentUri: String? = null,
 )
 
 data class Reminder(
@@ -48,6 +50,8 @@ data class Proposal(
     val title: String,
     val startAt: Long?,
     val location: String?,
+    val category: String = "event",
+    val attachmentUri: String? = null,
     val sourceText: String?,
     val intakeItemId: String?,
     val status: String,

@@ -32,7 +32,7 @@ import java.io.File
         IntakeItemEntity::class,
         ProposalEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class LifeOsDatabase : RoomDatabase() {
@@ -47,7 +47,7 @@ abstract class LifeOsDatabase : RoomDatabase() {
 
     companion object {
         const val DATABASE_NAME = "memento.db"
-        const val CURRENT_VERSION = 4
+        const val CURRENT_VERSION = 5
 
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(connection: SQLiteConnection) {
@@ -273,6 +273,15 @@ abstract class LifeOsDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("ALTER TABLE `events` ADD COLUMN `category` TEXT NOT NULL DEFAULT 'personal'")
+                connection.execSQL("ALTER TABLE `events` ADD COLUMN `attachment_uri` TEXT")
+                connection.execSQL("ALTER TABLE `proposals` ADD COLUMN `category` TEXT NOT NULL DEFAULT 'event'")
+                connection.execSQL("ALTER TABLE `proposals` ADD COLUMN `attachment_uri` TEXT")
+            }
+        }
+
         val FTS5_CALLBACK = object : Callback() {
             override fun onCreate(connection: SQLiteConnection) {
                 super.onCreate(connection)
@@ -296,7 +305,7 @@ abstract class LifeOsDatabase : RoomDatabase() {
             )
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .addCallback(FTS5_CALLBACK)
                 .build()
         }

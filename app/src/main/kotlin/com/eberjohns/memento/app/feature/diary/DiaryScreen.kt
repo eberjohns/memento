@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -17,10 +21,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eberjohns.memento.designsystem.component.AppleInsetDivider
@@ -36,6 +46,7 @@ import java.util.Locale
 @Composable
 fun DiaryRoute(
     modifier: Modifier = Modifier,
+    onOpenSettings: () -> Unit = {},
     viewModel: DiaryViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -46,6 +57,7 @@ fun DiaryRoute(
         onJumpToToday = viewModel::onJumpToToday,
         onBodyChange = viewModel::onBodyChange,
         onInsertTimestampBullet = viewModel::onInsertTimestampBullet,
+        onOpenSettings = onOpenSettings,
         modifier = modifier,
     )
 }
@@ -58,16 +70,36 @@ fun DiaryScreen(
     onJumpToToday: () -> Unit,
     onBodyChange: (String) -> Unit,
     onInsertTimestampBullet: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val day = state.dayView
-    val timeFmt = SimpleDateFormat("HH:mm", Locale.US)
+    val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.US) }
     val transparentColors = TextFieldDefaults.colors(
         focusedContainerColor = Color.Transparent,
         unfocusedContainerColor = Color.Transparent,
         focusedIndicatorColor = Color.Transparent,
         unfocusedIndicatorColor = Color.Transparent,
     )
+
+    var showNotes by remember(state.date) { mutableStateOf(false) }
+    var textFieldValue by remember(state.date) {
+        mutableStateOf(
+            TextFieldValue(
+                text = state.draftBody,
+                selection = TextRange(state.draftBody.length),
+            )
+        )
+    }
+
+    LaunchedEffect(state.date, state.draftBody) {
+        if (textFieldValue.text.isEmpty() && state.draftBody.isNotEmpty()) {
+            textFieldValue = TextFieldValue(
+                text = state.draftBody,
+                selection = TextRange(state.draftBody.length),
+            )
+        }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -76,17 +108,25 @@ fun DiaryScreen(
     ) {
         item(key = "large_title") {
             AppleLargeTitleHeader(title = "Diary") {
-                if (state.saveStatus.isNotBlank()) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = MaterialTheme.shapes.small,
-                    ) {
-                        Text(
-                            text = state.saveStatus,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (state.saveStatus.isNotBlank()) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = MaterialTheme.shapes.small,
+                        ) {
+                            Text(
+                                text = state.saveStatus,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Default.Settings, contentDescription = "Settings")
                     }
                 }
             }
@@ -118,8 +158,31 @@ fun DiaryScreen(
             MementoCard(contentPadding = false) {
                 Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
                     TextField(
-                        value = state.draftBody,
-                        onValueChange = onBodyChange,
+                        value = textFieldValue,
+                        onValueChange = { incoming ->
+                            val prevText = textFieldValue.text
+                            val nextText = incoming.text
+                            val cursor = incoming.selection.start
+                            val updated = if (
+                                nextText.length == prevText.length + 1 &&
+                                cursor > 0 &&
+                                nextText[cursor - 1] == '\n'
+                            ) {
+                                val lineStart = prevText.lastIndexOf('\n', (cursor - 2).coerceAtLeast(0))
+                                    .let { if (it < 0) 0 else it + 1 }
+                                val prevLine = prevText.substring(lineStart, (cursor - 1).coerceAtLeast(lineStart))
+                                if (prevLine.trimStart().startsWith("- ") && prevLine.trim() != "-") {
+                                    val inserted = nextText.substring(0, cursor) + "- " + nextText.substring(cursor)
+                                    TextFieldValue(inserted, TextRange(cursor + 2))
+                                } else {
+                                    incoming
+                                }
+                            } else {
+                                incoming
+                            }
+                            textFieldValue = updated
+                            onBodyChange(updated.text)
+                        },
                         placeholder = {
                             Text(
                                 "- returned at 2:00, ate appam...",
@@ -138,7 +201,14 @@ fun DiaryScreen(
                             .padding(horizontal = 8.dp, vertical = 2.dp),
                         horizontalArrangement = Arrangement.Start,
                     ) {
-                        TextButton(onClick = onInsertTimestampBullet) {
+                        TextButton(onClick = {
+                            val stamp = "- ${timeFmt.format(Date())} "
+                            val current = textFieldValue.text
+                            val prefix = if (current.isEmpty() || current.endsWith("\n")) "" else "\n"
+                            val next = "$current$prefix$stamp"
+                            textFieldValue = TextFieldValue(next, TextRange(next.length))
+                            onBodyChange(next)
+                        }) {
                             Text("+ ${timeFmt.format(Date())} - ")
                         }
                     }
@@ -193,22 +263,42 @@ fun DiaryScreen(
             }
 
             if (day.notes.isNotEmpty()) {
-                item(key = "notes_section") {
-                    MementoSectionLabel("Notes (${day.notes.size})")
+                item(key = "notes_toggle") {
                     MementoCard(contentPadding = false) {
-                        day.notes.forEachIndexed { idx, note ->
-                            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp)) {
-                                if (!note.title.isNullOrBlank()) {
-                                    Text(note.title!!, style = MaterialTheme.typography.titleMedium)
-                                    Spacer(modifier = Modifier.height(2.dp))
+                        TextButton(
+                            onClick = { showNotes = !showNotes },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                if (showNotes) {
+                                    "Hide today's notes (${day.notes.size})"
+                                } else {
+                                    "Show today's notes (${day.notes.size})"
                                 }
-                                Text(
-                                    text = "${timeFmt.format(Date(note.occurredAt))}  ${note.body}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            )
+                        }
+                    }
+                }
+                if (showNotes) {
+                    item(key = "notes_section") {
+                        MementoSectionLabel("Notes (${day.notes.size})")
+                        MementoCard(contentPadding = false) {
+                            day.notes.forEachIndexed { idx, note ->
+                                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp)) {
+                                    if (!note.title.isNullOrBlank()) {
+                                        Text(note.title!!, style = MaterialTheme.typography.titleMedium)
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                    }
+                                    Text(
+                                        text = "${timeFmt.format(Date(note.occurredAt))}  ${note.body}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (idx < day.notes.lastIndex) AppleInsetDivider()
                             }
-                            if (idx < day.notes.lastIndex) AppleInsetDivider()
                         }
                     }
                 }

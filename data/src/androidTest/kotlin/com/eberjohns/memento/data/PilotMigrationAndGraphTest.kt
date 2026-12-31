@@ -66,6 +66,33 @@ class PilotMigrationAndGraphTest {
     }
 
     @Test
+    fun migrationV4ToV5AddsEventCategoryAndAttachment() {
+        dbFile.parentFile?.mkdirs()
+        if (dbFile.exists()) dbFile.delete()
+
+        val v4Conn = helper.createDatabase(4)
+        v4Conn.execSQL(
+            """
+            INSERT INTO events (id, created_at, updated_at, deleted_at, device_id, rev, synced_rev, server_seq, title, start_at, end_at, tz, all_day, event_type, location, notes, status, details)
+            VALUES ('ev-v4', 100, 100, NULL, 'dev', 1, NULL, NULL, 'Existing Event', 2000, NULL, 'Asia/Kolkata', 0, 'personal', 'Hall', 'Details', 'scheduled', '{}')
+            """.trimIndent()
+        )
+        v4Conn.close()
+
+        val v5Conn = helper.runMigrationsAndValidate(
+            version = 5,
+            migrations = listOf(LifeOsDatabase.MIGRATION_4_5),
+        )
+        v5Conn.prepare("SELECT title, category, attachment_uri FROM events WHERE id = 'ev-v4'").use { stmt ->
+            assertTrue(stmt.step())
+            assertEquals("Existing Event", stmt.getText(0))
+            assertEquals("personal", stmt.getText(1))
+            assertTrue(stmt.isNull(2))
+        }
+        v5Conn.close()
+    }
+
+    @Test
     fun graphHabitsDiaryAndIntakeWorkTogether() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder<LifeOsDatabase>(context)

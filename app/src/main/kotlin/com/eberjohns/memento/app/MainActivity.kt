@@ -88,7 +88,20 @@ class MainActivity : ComponentActivity() {
         val action = intent.action
         if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return
 
-        val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
+        val sharedText = listOfNotNull(
+            intent.getStringExtra(Intent.EXTRA_SUBJECT)?.takeIf { it.isNotBlank() },
+            intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() },
+        ).joinToString("\n").ifBlank {
+            val clip = intent.clipData
+            if (clip != null && clip.itemCount > 0) {
+                (0 until clip.itemCount)
+                    .mapNotNull { clip.getItemAt(it).text?.toString()?.takeIf { s -> s.isNotBlank() } }
+                    .joinToString("\n")
+                    .ifBlank { null }
+            } else {
+                null
+            }
+        }
         val uris = when (action) {
             Intent.ACTION_SEND -> listOfNotNull(
                 IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
@@ -100,9 +113,11 @@ class MainActivity : ComponentActivity() {
             ).orEmpty()
             else -> emptyList()
         }
+        if (sharedText == null && uris.isEmpty()) return
         val sourceApp = callingPackage ?: referrer?.host
 
         lifecycleScope.launch {
+            val savedPaths = copySharedUrisToAppStorage(uris)
             val ocrText = runOcrOnUris(uris)
             val parsed = EventTextParser.parse(
                 rawText = sharedText,
@@ -113,12 +128,31 @@ class MainActivity : ComponentActivity() {
                 sourceApp = sourceApp,
                 rawText = sharedText,
                 ocrText = ocrText,
-                uris = uris.map { it.toString() },
+                uris = savedPaths.ifEmpty { uris.map { it.toString() } },
                 parsedTitle = parsed.title,
                 parsedStartAt = parsed.startAtMs,
                 parsedLocation = parsed.location,
+                attachmentUri = savedPaths.firstOrNull(),
             )
             sharedProposalTick += 1
+        }
+        intent.action = null
+    }
+
+    private suspend fun copySharedUrisToAppStorage(uris: List<Uri>): List<String> = withContext(Dispatchers.IO) {
+        if (uris.isEmpty()) return@withContext emptyList()
+        val intakeDir = java.io.File(filesDir, "shared_intake").apply { mkdirs() }
+        uris.mapNotNull { uri ->
+            runCatching {
+                val ext = contentResolver.getType(uri)?.substringAfterLast('/')?.take(8) ?: "img"
+                val dest = java.io.File(intakeDir, "share_${System.nanoTime()}.$ext")
+                contentResolver.openInputStream(uri)?.use { input ->
+                    dest.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                } ?: return@runCatching null
+                dest.absolutePath
+            }.getOrNull()
         }
     }
 

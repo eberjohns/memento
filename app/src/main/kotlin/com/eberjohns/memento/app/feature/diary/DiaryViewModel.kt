@@ -88,18 +88,7 @@ class DiaryViewModel(
     }
 
     fun onBodyChange(newBody: String) {
-        val prevBody = draftBodyState.value
-        val formatted = if (
-            newBody.length == prevBody.length + 1 &&
-            newBody.endsWith("\n") &&
-            prevBody.lines().lastOrNull()?.trimStart()?.startsWith("- ") == true &&
-            prevBody.lines().lastOrNull()?.trim() != "-"
-        ) {
-            "$newBody- "
-        } else {
-            newBody
-        }
-        draftBodyState.value = formatted
+        draftBodyState.value = newBody
         scheduleAutoSave()
     }
 

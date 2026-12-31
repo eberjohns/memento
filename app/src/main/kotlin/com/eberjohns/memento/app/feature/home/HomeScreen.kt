@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,6 +61,7 @@ import java.util.Locale
 fun HomeRoute(
     onNoteClick: (String) -> Unit,
     onSearchClick: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = koinViewModel(),
 ) {
@@ -73,6 +75,7 @@ fun HomeRoute(
         onSaveNote = viewModel::onSaveNote,
         onNoteClick = onNoteClick,
         onSearchClick = onSearchClick,
+        onOpenSettings = onOpenSettings,
         modifier = modifier,
     )
 }
@@ -87,6 +90,7 @@ fun HomeScreen(
     onNoteClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     onSearchClick: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onConfirmTag: (String) -> Unit = {},
     onCreateTag: (String) -> Unit = {},
     autoFocusCapture: Boolean = true,
@@ -115,12 +119,20 @@ fun HomeScreen(
     ) {
         item(key = "large_title") {
             AppleLargeTitleHeader(title = "Memento") {
-                IconButton(onClick = onSearchClick) {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = "Search notes",
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onSearchClick) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search notes",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = "Settings",
+                        )
+                    }
                 }
             }
         }
@@ -210,14 +222,21 @@ fun HomeScreen(
                             TextButton(onClick = { showTitleField = !showTitleField }) {
                                 Text(if (showTitleField) "Hide Title" else "+ Title")
                             }
+                            val timeRegex = remember { Regex("""(^|\n)\d{2}:\d{2}\s-\s""") }
+                            val hasTime = timeRegex.containsMatchIn(state.draftBody)
                             TextButton(
                                 onClick = {
-                                    val nowStr = SimpleDateFormat("HH:mm", Locale.US).format(Date())
-                                    val prefix = if (state.draftBody.isBlank() || state.draftBody.endsWith("\n")) "" else "\n"
-                                    onDraftBodyChange("${state.draftBody}$prefix$nowStr - ")
+                                    if (hasTime) {
+                                        val stripped = state.draftBody.replace(timeRegex, "$1").trimStart('\n')
+                                        onDraftBodyChange(stripped)
+                                    } else {
+                                        val nowStr = SimpleDateFormat("HH:mm", Locale.US).format(Date())
+                                        val prefix = if (state.draftBody.isBlank() || state.draftBody.endsWith("\n")) "" else "\n"
+                                        onDraftBodyChange("${state.draftBody}$prefix$nowStr - ")
+                                    }
                                 },
                             ) {
-                                Text("+ Time")
+                                Text(if (hasTime) "Remove Time" else "+ Time")
                             }
                         }
                         Button(

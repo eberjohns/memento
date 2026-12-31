@@ -5,11 +5,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -33,8 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -45,28 +45,27 @@ import com.eberjohns.memento.app.BuildConfig
 import com.eberjohns.memento.app.feature.backup.BackupRoute
 import com.eberjohns.memento.app.feature.diary.DiaryRoute
 import com.eberjohns.memento.app.feature.home.HomeRoute
-import com.eberjohns.memento.app.feature.more.MoreScreen
 import com.eberjohns.memento.app.feature.notes.NoteDetailRoute
 import com.eberjohns.memento.app.feature.notes.NotesListRoute
-import com.eberjohns.memento.app.feature.plan.PlanRoute
+import com.eberjohns.memento.app.feature.plan.CalendarRoute
+import com.eberjohns.memento.app.feature.plan.HabitsRoute
 import com.eberjohns.memento.app.feature.plan.PlanViewModel
 import com.eberjohns.memento.app.feature.search.SearchRoute
+import com.eberjohns.memento.app.feature.settings.SettingsScreen
 import com.eberjohns.memento.app.feature.trash.TrashRoute
 import com.eberjohns.memento.designsystem.gallery.DesignGalleryScreen
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
-private enum class TopLevelDestination(
-    val route: String,
+private enum class TopLevelTab(
     val label: String,
     val icon: ImageVector,
 ) {
-    Home(route = "home", label = "Home", icon = Icons.Default.Home),
-    Notes(route = "notes", label = "Notes", icon = Icons.Default.Edit),
-    Plan(route = "plan", label = "Plan", icon = Icons.Default.DateRange),
-    Diary(route = "diary", label = "Diary", icon = Icons.Default.Star),
-    More(route = "more", label = "More", icon = Icons.Default.Menu),
-    Gallery(route = "gallery", label = "Gallery", icon = Icons.Default.Star),
+    Home(label = "Home", icon = Icons.Default.Home),
+    Notes(label = "Notes", icon = Icons.Default.Edit),
+    Calendar(label = "Calendar", icon = Icons.Default.DateRange),
+    Habits(label = "Habits", icon = Icons.Default.CheckCircle),
+    Diary(label = "Diary", icon = Icons.Default.Star),
 }
 
 @Composable
@@ -77,36 +76,19 @@ fun LifeOsShell(
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = navBackStackEntry?.destination
-    val isSubRoute = currentDestination?.route?.startsWith("note/") == true ||
-        currentDestination?.route == "trash" ||
-        currentDestination?.route == "search" ||
-        currentDestination?.route == "backup"
-    val visibleDestinations = if (BuildConfig.DEBUG) {
-        TopLevelDestination.entries
-    } else {
-        listOf(
-            TopLevelDestination.Home,
-            TopLevelDestination.Notes,
-            TopLevelDestination.Plan,
-            TopLevelDestination.Diary,
-            TopLevelDestination.More,
-        )
-    }
+    val currentRoute = navBackStackEntry?.destination?.route
+    val isMainRoute = currentRoute == null || currentRoute == "main"
 
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { TopLevelTab.entries.size })
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val planViewModel: PlanViewModel = koinViewModel()
 
     LaunchedEffect(sharedProposalTick) {
         if (sharedProposalTick > 0) {
-            planViewModel.onSelectSubTab(1)
-            navController.navigate(TopLevelDestination.Plan.route) {
-                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-            }
-            snackbarHostState.showSnackbar("Shared event ready in Plan -> Calendar")
+            navController.popBackStack("main", inclusive = false)
+            pagerState.animateScrollToPage(TopLevelTab.Calendar.ordinal)
+            snackbarHostState.showSnackbar("Shared event ready in Calendar")
         }
     }
 
@@ -115,7 +97,7 @@ fun LifeOsShell(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            if (!isSubRoute) {
+            if (isMainRoute) {
                 Column {
                     HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     NavigationBar(
@@ -123,28 +105,22 @@ fun LifeOsShell(
                         containerColor = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                     ) {
-                        visibleDestinations.forEach { destination ->
-                            val selected = currentDestination?.hierarchy?.any { it.route == destination.route } == true
+                        TopLevelTab.entries.forEachIndexed { index, tab ->
+                            val selected = pagerState.currentPage == index
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = {
-                                    navController.navigate(destination.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
+                                    scope.launch { pagerState.animateScrollToPage(index) }
                                 },
                                 icon = {
                                     Icon(
-                                        imageVector = destination.icon,
-                                        contentDescription = destination.label,
+                                        imageVector = tab.icon,
+                                        contentDescription = tab.label,
                                     )
                                 },
                                 label = {
                                     Text(
-                                        text = destination.label,
+                                        text = tab.label,
                                         fontSize = 11.sp,
                                     )
                                 },
@@ -164,31 +140,46 @@ fun LifeOsShell(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = TopLevelDestination.Home.route,
+            startDestination = "main",
             modifier = Modifier.padding(innerPadding),
         ) {
-            composable(TopLevelDestination.Home.route) {
-                HomeRoute(
-                    onNoteClick = { noteId -> navController.navigate("note/$noteId") },
-                    onSearchClick = { navController.navigate("search") },
-                )
+            composable("main") {
+                HorizontalPager(
+                    state = pagerState,
+                    beyondViewportPageCount = 1,
+                    modifier = Modifier.fillMaxSize(),
+                ) { page ->
+                    when (TopLevelTab.entries[page]) {
+                        TopLevelTab.Home -> HomeRoute(
+                            onNoteClick = { noteId -> navController.navigate("note/$noteId") },
+                            onSearchClick = { navController.navigate("search") },
+                            onOpenSettings = { navController.navigate("settings") },
+                        )
+                        TopLevelTab.Notes -> NotesListRoute(
+                            onNoteClick = { noteId -> navController.navigate("note/$noteId") },
+                            onSearchClick = { navController.navigate("search") },
+                            onOpenSettings = { navController.navigate("settings") },
+                        )
+                        TopLevelTab.Calendar -> CalendarRoute(
+                            onOpenSettings = { navController.navigate("settings") },
+                            viewModel = planViewModel,
+                        )
+                        TopLevelTab.Habits -> HabitsRoute(
+                            onOpenSettings = { navController.navigate("settings") },
+                            viewModel = planViewModel,
+                        )
+                        TopLevelTab.Diary -> DiaryRoute(
+                            onOpenSettings = { navController.navigate("settings") },
+                        )
+                    }
+                }
             }
-            composable(TopLevelDestination.Notes.route) {
-                NotesListRoute(
-                    onNoteClick = { noteId -> navController.navigate("note/$noteId") },
-                    onSearchClick = { navController.navigate("search") },
-                )
-            }
-            composable(TopLevelDestination.Plan.route) {
-                PlanRoute(viewModel = planViewModel)
-            }
-            composable(TopLevelDestination.Diary.route) {
-                DiaryRoute()
-            }
-            composable(TopLevelDestination.More.route) {
-                MoreScreen(
+            composable("settings") {
+                SettingsScreen(
+                    onBack = { navController.popBackStack() },
                     onOpenTrash = { navController.navigate("trash") },
                     onOpenBackup = { navController.navigate("backup") },
+                    onOpenGallery = { navController.navigate("gallery") },
                     onShowMessage = { msg ->
                         scope.launch { snackbarHostState.showSnackbar(msg) }
                     },
@@ -230,7 +221,7 @@ fun LifeOsShell(
                 )
             }
             if (BuildConfig.DEBUG) {
-                composable(TopLevelDestination.Gallery.route) {
+                composable("gallery") {
                     DesignGalleryScreen()
                 }
             }

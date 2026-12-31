@@ -304,6 +304,9 @@ class RoomEventRepository(
     override fun observeAllEvents(): Flow<List<Event>> =
         eventDao.observeAllEvents().map { list -> list.map { it.toDomain() } }
 
+    override suspend fun getEventById(id: String): Event? =
+        eventDao.getEventById(id)?.toDomain()
+
     override suspend fun createEvent(
         title: String,
         startAt: Long,
@@ -311,8 +314,10 @@ class RoomEventRepository(
         tz: String,
         allDay: Boolean,
         eventType: String,
+        category: String,
         location: String?,
         notes: String?,
+        attachmentUri: String?,
         reminderMinutesBefore: Int?,
     ): Event {
         val now = clock.nowEpochMs()
@@ -332,8 +337,10 @@ class RoomEventRepository(
             allDay = allDay,
             eventType = eventType,
             status = "confirmed",
+            category = category,
             location = location?.trim()?.ifBlank { null },
             notes = notes?.trim()?.ifBlank { null },
+            attachmentUri = attachmentUri,
             details = "{\"v\":1}",
         )
         eventDao.insertEvent(entity)
@@ -354,6 +361,41 @@ class RoomEventRepository(
             }
         }
         return entity.toDomain()
+    }
+
+    override suspend fun updateEventStatus(id: String, status: String) {
+        val now = clock.nowEpochMs()
+        eventDao.updateStatus(id, status, updatedAt = now, deviceId = deviceIdProvider.getOrCreateDeviceId())
+        if (status == "completed" || status == "cancelled") {
+            eventDao.cancelRemindersForSubject(id)
+        }
+    }
+
+    override suspend fun rescheduleEvent(id: String, newStartAt: Long, reminderMinutesBefore: Int?) {
+        val now = clock.nowEpochMs()
+        eventDao.reschedule(id, newStartAt, updatedAt = now, deviceId = deviceIdProvider.getOrCreateDeviceId())
+        eventDao.cancelRemindersForSubject(id)
+        if (reminderMinutesBefore != null) {
+            val fireAt = newStartAt - reminderMinutesBefore * 60_000L
+            if (fireAt > now) {
+                eventDao.insertReminder(
+                    ReminderEntity(
+                        id = idGenerator.newId(),
+                        subjectType = "event",
+                        subjectId = id,
+                        kind = "custom",
+                        fireAt = fireAt,
+                        status = "pending",
+                    )
+                )
+            }
+        }
+    }
+
+    override suspend fun softDeleteEvent(id: String) {
+        val now = clock.nowEpochMs()
+        eventDao.softDelete(id, deletedAt = now, updatedAt = now, deviceId = deviceIdProvider.getOrCreateDeviceId())
+        eventDao.cancelRemindersForSubject(id)
     }
 
     override suspend fun getPendingReminders(): List<Reminder> =
@@ -384,6 +426,8 @@ class RoomIntakeRepository(
         parsedTitle: String,
         parsedStartAt: Long?,
         parsedLocation: String?,
+        category: String,
+        attachmentUri: String?,
     ): Proposal {
         val now = clock.nowEpochMs()
         val deviceId = deviceIdProvider.getOrCreateDeviceId()
@@ -425,6 +469,8 @@ class RoomIntakeRepository(
             title = parsedTitle,
             startAt = parsedStartAt,
             location = parsedLocation,
+            category = category,
+            attachmentUri = attachmentUri,
             sourceText = combinedText,
             intakeItemId = intakeId,
             status = "needs_review",
@@ -440,6 +486,7 @@ class RoomIntakeRepository(
         startAt: Long,
         tz: String,
         location: String?,
+        category: String,
         reminderMinutesBefore: Int?,
     ): Event {
         val proposal = intakeDao.getProposal(proposalId)
@@ -447,8 +494,10 @@ class RoomIntakeRepository(
             title = title,
             startAt = startAt,
             tz = tz,
+            category = category,
             location = location,
             notes = proposal?.sourceText,
+            attachmentUri = proposal?.attachmentUri,
             reminderMinutesBefore = reminderMinutesBefore,
         )
         val now = clock.nowEpochMs()

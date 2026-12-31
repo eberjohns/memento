@@ -261,8 +261,10 @@ data class EventEntity(
     @ColumnInfo(name = "all_day") val allDay: Boolean,
     @ColumnInfo(name = "event_type") val eventType: String,
     val status: String,
+    val category: String = "personal",
     val location: String?,
     val notes: String?,
+    @ColumnInfo(name = "attachment_uri") val attachmentUri: String? = null,
     val details: String,
 ) {
     fun toDomain(): Event = Event(
@@ -281,8 +283,10 @@ data class EventEntity(
         allDay = allDay,
         eventType = eventType,
         status = status,
+        category = category,
         location = location,
         notes = notes,
+        attachmentUri = attachmentUri,
     )
 }
 
@@ -346,6 +350,8 @@ data class ProposalEntity(
     val title: String,
     @ColumnInfo(name = "start_at") val startAt: Long?,
     val location: String?,
+    val category: String = "event",
+    @ColumnInfo(name = "attachment_uri") val attachmentUri: String? = null,
     @ColumnInfo(name = "source_text") val sourceText: String?,
     @ColumnInfo(name = "intake_item_id") val intakeItemId: String?,
     val status: String,
@@ -357,6 +363,8 @@ data class ProposalEntity(
         title = title,
         startAt = startAt,
         location = location,
+        category = category,
+        attachmentUri = attachmentUri,
         sourceText = sourceText,
         intakeItemId = intakeItemId,
         status = status,

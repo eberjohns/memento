@@ -42,6 +42,8 @@ data class PlanUiState(
     val selectedCalendarDate: String = "",
     val displayedYear: Int = 2026,
     val displayedMonth: Int = 0, // 0-indexed Calendar.MONTH
+    val eventSearchQuery: String = "",
+    val selectedCategory: String = "all",
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -63,6 +65,8 @@ class PlanViewModel(
     private val selectedDateState = MutableStateFlow(todayDate)
     private val displayedYearState = MutableStateFlow(initialCal.get(Calendar.YEAR))
     private val displayedMonthState = MutableStateFlow(initialCal.get(Calendar.MONTH))
+    private val eventSearchState = MutableStateFlow("")
+    private val selectedCategoryState = MutableStateFlow("all")
 
     private val firstChecklistItemsFlow = planRepository.observeChecklists().flatMapLatest { lists ->
         val first = lists.firstOrNull()
@@ -81,6 +85,8 @@ class PlanViewModel(
         selectedDateState,
         displayedYearState,
         displayedMonthState,
+        eventSearchState,
+        selectedCategoryState,
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         PlanUiState(
@@ -97,6 +103,8 @@ class PlanViewModel(
             selectedCalendarDate = values[8] as String,
             displayedYear = values[9] as Int,
             displayedMonth = values[10] as Int,
+            eventSearchQuery = values[11] as String,
+            selectedCategory = values[12] as String,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -175,10 +183,19 @@ class PlanViewModel(
         }
     }
 
+    fun onEventSearchChange(query: String) {
+        eventSearchState.value = query
+    }
+
+    fun onSelectCategory(category: String) {
+        selectedCategoryState.value = category
+    }
+
     fun onCreateEvent(
         title: String,
         startAtMs: Long,
         location: String?,
+        category: String = "personal",
         reminderMinutesBefore: Int? = 30,
     ) {
         if (title.isBlank()) return
@@ -187,6 +204,7 @@ class PlanViewModel(
                 title = title,
                 startAt = startAtMs,
                 tz = TimeZone.getDefault().id,
+                category = category,
                 location = location,
                 reminderMinutesBefore = reminderMinutesBefore,
             )
@@ -194,7 +212,34 @@ class PlanViewModel(
         }
     }
 
-    fun onConfirmProposal(proposal: Proposal, title: String, startAtMs: Long, location: String?) {
+    fun onUpdateEventStatus(eventId: String, status: String) {
+        viewModelScope.launch {
+            eventRepository.updateEventStatus(eventId, status)
+            ReminderScheduler.scheduleAllPending(context, eventRepository)
+        }
+    }
+
+    fun onRescheduleEvent(eventId: String, newStartAtMs: Long) {
+        viewModelScope.launch {
+            eventRepository.rescheduleEvent(eventId, newStartAtMs, reminderMinutesBefore = 30)
+            ReminderScheduler.scheduleAllPending(context, eventRepository)
+        }
+    }
+
+    fun onDeleteEvent(eventId: String) {
+        viewModelScope.launch {
+            eventRepository.softDeleteEvent(eventId)
+            ReminderScheduler.scheduleAllPending(context, eventRepository)
+        }
+    }
+
+    fun onConfirmProposal(
+        proposal: Proposal,
+        title: String,
+        startAtMs: Long,
+        location: String?,
+        category: String = proposal.category,
+    ) {
         viewModelScope.launch {
             intakeRepository.confirmProposalToEvent(
                 proposalId = proposal.id,
@@ -202,6 +247,7 @@ class PlanViewModel(
                 startAt = startAtMs,
                 tz = TimeZone.getDefault().id,
                 location = location,
+                category = category,
                 reminderMinutesBefore = 30,
             )
             ReminderScheduler.scheduleAllPending(context, eventRepository)

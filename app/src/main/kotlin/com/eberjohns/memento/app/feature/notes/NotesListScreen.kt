@@ -13,18 +13,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,7 @@ import com.eberjohns.memento.core.model.NoteType
 import com.eberjohns.memento.designsystem.component.AppleInsetDivider
 import com.eberjohns.memento.designsystem.component.AppleLargeTitleHeader
 import com.eberjohns.memento.designsystem.component.MementoCard
+import com.eberjohns.memento.designsystem.component.MementoSectionLabel
 import com.eberjohns.memento.designsystem.theme.LifeOsTheme
 import org.koin.androidx.compose.koinViewModel
 import java.text.SimpleDateFormat
@@ -46,6 +48,7 @@ import java.util.Locale
 fun NotesListRoute(
     onNoteClick: (String) -> Unit,
     onSearchClick: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: NotesListViewModel = koinViewModel(),
 ) {
@@ -54,6 +57,7 @@ fun NotesListRoute(
         state = state,
         onNoteClick = onNoteClick,
         onSearchClick = onSearchClick,
+        onOpenSettings = onOpenSettings,
         onTogglePin = viewModel::onTogglePin,
         modifier = modifier,
     )
@@ -66,8 +70,17 @@ fun NotesListScreen(
     onTogglePin: (Note) -> Unit,
     modifier: Modifier = Modifier,
     onSearchClick: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
 ) {
-    val timeFmt = remember { SimpleDateFormat("MMM d", Locale.US) }
+    val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.US) }
+    val dateGroupFmt = remember { SimpleDateFormat("dd/MM/yyyy EEE", Locale.US) }
+
+    val pinnedNotes = remember(state.notes) { state.notes.filter { it.pinned } }
+    val unpinnedByDate = remember(state.notes) {
+        state.notes
+            .filterNot { it.pinned }
+            .groupBy { dateGroupFmt.format(Date(it.occurredAt)).uppercase(Locale.US) }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -76,12 +89,20 @@ fun NotesListScreen(
     ) {
         item(key = "large_title") {
             AppleLargeTitleHeader(title = "Notes") {
-                IconButton(onClick = onSearchClick) {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = "Search notes",
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onSearchClick) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search notes",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = "Settings",
+                        )
+                    }
                 }
             }
         }
@@ -111,50 +132,80 @@ fun NotesListScreen(
                 }
             }
             else -> {
-                item(key = "notes_group") {
-                    MementoCard(contentPadding = false) {
-                        state.notes.forEachIndexed { index, note ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onNoteClick(note.id) }
-                                    .padding(start = 16.dp, top = 11.dp, bottom = 11.dp, end = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = note.title?.takeIf { it.isNotBlank() } ?: note.body.lines().firstOrNull().orEmpty(),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = "${timeFmt.format(Date(note.occurredAt))}  ${note.body.replace("\n", " ")}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                IconButton(onClick = { onTogglePin(note) }) {
-                                    Icon(
-                                        imageVector = if (note.pinned) Icons.Filled.Star else Icons.Outlined.Star,
-                                        contentDescription = if (note.pinned) "Unpin note" else "Pin note",
-                                        tint = if (note.pinned) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                                        },
-                                    )
-                                }
-                            }
-                            if (index < state.notes.lastIndex) {
-                                AppleInsetDivider()
-                            }
-                        }
+                if (pinnedNotes.isNotEmpty()) {
+                    item(key = "pinned_group") {
+                        MementoSectionLabel("Pinned")
+                        NotesGroupCard(
+                            notes = pinnedNotes,
+                            timeFmt = timeFmt,
+                            onNoteClick = onNoteClick,
+                            onTogglePin = onTogglePin,
+                        )
                     }
                 }
+                unpinnedByDate.forEach { (dateHeader, dayNotes) ->
+                    item(key = "date_$dateHeader") {
+                        MementoSectionLabel(dateHeader)
+                        NotesGroupCard(
+                            notes = dayNotes,
+                            timeFmt = timeFmt,
+                            onNoteClick = onNoteClick,
+                            onTogglePin = onTogglePin,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotesGroupCard(
+    notes: List<Note>,
+    timeFmt: SimpleDateFormat,
+    onNoteClick: (String) -> Unit,
+    onTogglePin: (Note) -> Unit,
+) {
+    MementoCard(contentPadding = false) {
+        notes.forEachIndexed { index, note ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onNoteClick(note.id) }
+                    .padding(start = 16.dp, top = 11.dp, bottom = 11.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = note.title?.takeIf { it.isNotBlank() } ?: note.body.lines().firstOrNull().orEmpty(),
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "${timeFmt.format(Date(note.occurredAt))}  ${note.body.replace("\n", " ")}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                TextButton(onClick = { onTogglePin(note) }) {
+                    Text(
+                        text = if (note.pinned) "Pinned" else "Pin",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (note.pinned) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (note.pinned) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+            }
+            if (index < notes.lastIndex) {
+                AppleInsetDivider()
             }
         }
     }

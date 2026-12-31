@@ -33,9 +33,12 @@ object ReminderScheduler {
         eventRepository.getPendingReminders()
             .filter { it.fireAt > now }
             .forEach { reminder ->
+                val event = eventRepository.getEventById(reminder.subjectId)
                 val intent = Intent(context, ReminderReceiver::class.java).apply {
                     putExtra("reminder_id", reminder.id)
                     putExtra("subject_id", reminder.subjectId)
+                    putExtra("event_title", event?.title ?: "Memento Event Reminder")
+                    putExtra("event_location", event?.location)
                 }
                 val pi = PendingIntent.getBroadcast(
                     context,

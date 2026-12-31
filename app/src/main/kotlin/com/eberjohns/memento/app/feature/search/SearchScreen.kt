@@ -92,8 +92,7 @@ fun SearchScreen(
                 OutlinedTextField(
                     value = state.query,
                     onValueChange = onQueryChange,
-                    label = { Text("Search notes") },
-                    placeholder = { Text("Type keywords or \"exact phrase\"") },
+                    placeholder = { Text("Keywords or \"exact phrase\"") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
