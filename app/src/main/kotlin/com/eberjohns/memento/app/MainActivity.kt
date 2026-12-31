@@ -1,6 +1,7 @@
 package com.eberjohns.memento.app
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,6 +21,7 @@ class MainActivity : ComponentActivity() {
     private val deviceIdProvider: DeviceIdProvider by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val createStartNs = System.nanoTime()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
@@ -33,6 +35,8 @@ class MainActivity : ComponentActivity() {
                         deviceIdProvider.getOrCreateDeviceId()
                     }.onSuccess { id ->
                         deviceId = id
+                        val ms = (System.nanoTime() - createStartNs) / 1_000_000.0
+                        Log.i("MEMENTO_PERF", "onCreate_to_ready_ms=%.2f".format(ms))
                     }.onFailure { err ->
                         dbError = err.message ?: "Unknown database error"
                     }

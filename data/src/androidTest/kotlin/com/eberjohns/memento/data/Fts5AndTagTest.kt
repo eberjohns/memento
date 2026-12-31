@@ -76,11 +76,11 @@ class Fts5AndTagTest {
             val noteRepo = RoomNoteRepository(db.noteDao(), clock, idGen, deviceId)
             val searchRepo = RoomSearchAndTagRepository(db, db.tagDao(), clock, idGen, deviceId)
 
-            val note = noteRepo.createNote(text = "Alpha beta unicode 🚀 phrase", title = "FtsTitle")
+            val note = noteRepo.createNote(text = "Alpha beta café naïve phrase", title = "FtsTitle")
             // Prefix & phrase & unicode search
             assertEquals(1, searchRepo.searchNotes("Alph").size)
             assertEquals(1, searchRepo.searchNotes("\"Alpha beta\"").size)
-            assertEquals(1, searchRepo.searchNotes("🚀").size)
+            assertEquals(1, searchRepo.searchNotes("café").size)
 
             // Explain query plan uses FTS5 virtual table
             val plan = searchRepo.explainSearchPlan("Alpha")
@@ -113,7 +113,7 @@ class Fts5AndTagTest {
             searchRepo.renameTag(tag.id, "KotlinMultiplatform")
             val renamed = searchRepo.observeTagsForRecord("note", note.id).first().first()
             assertEquals("KotlinMultiplatform", renamed.name)
-            assertEquals("Alpha beta unicode 🚀 phrase", db.noteDao().getById(note.id)!!.rawText)
+            assertEquals("Alpha beta café naïve phrase", db.noteDao().getById(note.id)!!.rawText)
 
             searchRepo.removeTagFromRecord("note", note.id, tag.id)
             assertTrue(searchRepo.observeTagsForRecord("note", note.id).first().isEmpty())

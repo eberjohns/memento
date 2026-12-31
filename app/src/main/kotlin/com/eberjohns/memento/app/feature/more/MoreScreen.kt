@@ -20,6 +20,7 @@ import org.koin.compose.koinInject
 @Composable
 fun MoreScreen(
     onOpenTrash: () -> Unit,
+    onOpenBackup: () -> Unit,
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
     searchAndTagRepository: SearchAndTagRepository = koinInject(),
@@ -33,6 +34,21 @@ fun MoreScreen(
         verticalArrangement = Arrangement.spacedBy(LifeOsSpacing.sm),
     ) {
         Text("More", style = MaterialTheme.typography.titleLarge)
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpenBackup),
+        ) {
+            Column(modifier = Modifier.padding(LifeOsSpacing.md)) {
+                Text("Backup & Restore", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = "Export or restore a .memento archive",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
 
         Card(
             modifier = Modifier

@@ -3,6 +3,7 @@ package com.eberjohns.memento.data.di
 import com.eberjohns.memento.core.device.DeviceIdProvider
 import com.eberjohns.memento.core.id.IdGenerator
 import com.eberjohns.memento.core.id.UuidV7Generator
+import com.eberjohns.memento.core.repository.BackupRepository
 import com.eberjohns.memento.core.repository.DraftStore
 import com.eberjohns.memento.core.repository.NoteRepository
 import com.eberjohns.memento.core.repository.SearchAndTagRepository
@@ -10,6 +11,7 @@ import com.eberjohns.memento.core.time.Clock
 import com.eberjohns.memento.core.time.SystemClock
 import com.eberjohns.memento.data.db.LifeOsDatabase
 import com.eberjohns.memento.data.device.RoomDeviceIdProvider
+import com.eberjohns.memento.data.repository.RoomBackupRepository
 import com.eberjohns.memento.data.repository.RoomNoteRepository
 import com.eberjohns.memento.data.repository.RoomSearchAndTagRepository
 import com.eberjohns.memento.data.repository.SharedPrefsDraftStore
@@ -39,6 +41,14 @@ val dataModule = module {
             tagDao = get(),
             clock = get(),
             idGenerator = get(),
+            deviceIdProvider = get(),
+        )
+    }
+    single<BackupRepository> {
+        RoomBackupRepository(
+            context = androidContext(),
+            database = get(),
+            clock = get(),
             deviceIdProvider = get(),
         )
     }

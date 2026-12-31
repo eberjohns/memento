@@ -39,6 +39,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.eberjohns.memento.app.BuildConfig
+import com.eberjohns.memento.app.feature.backup.BackupRoute
 import com.eberjohns.memento.app.feature.home.HomeRoute
 import com.eberjohns.memento.app.feature.more.MoreScreen
 import com.eberjohns.memento.app.feature.notes.NoteDetailRoute
@@ -70,7 +71,8 @@ fun LifeOsShell(
     val currentDestination = navBackStackEntry?.destination
     val isSubRoute = currentDestination?.route?.startsWith("note/") == true ||
         currentDestination?.route == "trash" ||
-        currentDestination?.route == "search"
+        currentDestination?.route == "search" ||
+        currentDestination?.route == "backup"
     val showSearchTopBar = currentDestination?.route == TopLevelDestination.Home.route ||
         currentDestination?.route == TopLevelDestination.Notes.route
     val visibleDestinations = if (BuildConfig.DEBUG) {
@@ -145,10 +147,16 @@ fun LifeOsShell(
                     onOpenTrash = {
                         navController.navigate("trash")
                     },
+                    onOpenBackup = {
+                        navController.navigate("backup")
+                    },
                     onShowMessage = { msg ->
                         scope.launch { snackbarHostState.showSnackbar(msg) }
                     },
                 )
+            }
+            composable("backup") {
+                BackupRoute(onBack = { navController.popBackStack() })
             }
             composable("search") {
                 SearchRoute(
