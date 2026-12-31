@@ -1,0 +1,33 @@
+# Gradle & Android Studio
+.gradle/
+.kotlin/
+build/
+*/build/
+!gradle/wrapper/gradle-wrapper.jar
+.idea/
+*.iml
+captures/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+.navigation/
+.externalNativeBuild/
+
+# LifeOS additions
+private/
+*.lifeos
+*.db
+*.sqlite
+models/
+*.onnx
+*.wav
+*.m4a
+*.mp3
+.env
+*.key
+*.pem
+*.jks
+key.properties
+local.properties
