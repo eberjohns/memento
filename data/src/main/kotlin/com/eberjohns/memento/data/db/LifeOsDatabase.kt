@@ -16,17 +16,18 @@ import java.io.File
  * Uses BundledSQLiteDriver so SQLite behavior and FTS5 are consistent across devices.
  */
 @Database(
-    entities = [AppMetaEntity::class, NoteEntity::class],
-    version = 2,
+    entities = [AppMetaEntity::class, NoteEntity::class, TagEntity::class, RecordTagEntity::class],
+    version = 3,
     exportSchema = true,
 )
 abstract class LifeOsDatabase : RoomDatabase() {
     abstract fun appMetaDao(): AppMetaDao
     abstract fun noteDao(): NoteDao
+    abstract fun tagDao(): TagDao
 
     companion object {
         const val DATABASE_NAME = "memento.db"
-        const val CURRENT_VERSION = 2
+        const val CURRENT_VERSION = 3
 
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(connection: SQLiteConnection) {
@@ -62,6 +63,67 @@ abstract class LifeOsDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `tags` (
+                        `id` TEXT NOT NULL,
+                        `created_at` INTEGER NOT NULL,
+                        `updated_at` INTEGER NOT NULL,
+                        `deleted_at` INTEGER,
+                        `device_id` TEXT NOT NULL,
+                        `rev` INTEGER NOT NULL,
+                        `synced_rev` INTEGER,
+                        `server_seq` INTEGER,
+                        `name` TEXT NOT NULL,
+                        `name_normalized` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                connection.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_tags_name_normalized` ON `tags` (`name_normalized`)"
+                )
+                connection.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_tags_deleted_at` ON `tags` (`deleted_at`)"
+                )
+                connection.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `record_tags` (
+                        `id` TEXT NOT NULL,
+                        `created_at` INTEGER NOT NULL,
+                        `updated_at` INTEGER NOT NULL,
+                        `deleted_at` INTEGER,
+                        `device_id` TEXT NOT NULL,
+                        `rev` INTEGER NOT NULL,
+                        `synced_rev` INTEGER,
+                        `server_seq` INTEGER,
+                        `record_type` TEXT NOT NULL,
+                        `record_id` TEXT NOT NULL,
+                        `tag_id` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                connection.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_record_tags_record_type_record_id_deleted_at` ON `record_tags` (`record_type`, `record_id`, `deleted_at`)"
+                )
+                connection.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_record_tags_tag_id_deleted_at` ON `record_tags` (`tag_id`, `deleted_at`)"
+                )
+                NotesFtsSchema.createFts5TableAndTriggers(connection)
+                NotesFtsSchema.rebuild(connection)
+            }
+        }
+
+        val FTS5_CALLBACK = object : Callback() {
+            override fun onCreate(connection: SQLiteConnection) {
+                super.onCreate(connection)
+                NotesFtsSchema.createFts5TableAndTriggers(connection)
+            }
+        }
+
         fun create(context: Context): LifeOsDatabase {
             val appContext = context.applicationContext
             val dbFile = appContext.getDatabasePath(DATABASE_NAME)
@@ -78,7 +140,8 @@ abstract class LifeOsDatabase : RoomDatabase() {
             )
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addCallback(FTS5_CALLBACK)
                 .build()
         }
     }
