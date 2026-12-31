@@ -92,3 +92,26 @@ Done:
 - Updated `docs/features/F02-search-tags.md` (FTS5 own text copy, I/U/D triggers, fresh + migration creation, rebuild action, `ORDER BY rank` + query plan benchmark) and `docs/features/F03-backup-export-migrations.md` (`VACUUM INTO`/WAL checkpoint, `PRAGMA integrity_check`, version-change-only guard, uncheckpointed WAL test)
 - Updated `.agents/skills/request-review/SKILL.md` and `progress/reviews/slice-00.md` to use repo-relative links
 - Marked Slice 00 `[x]` in `progress/ROADMAP.md` and updated `progress/CURRENT.md` to Slice 01
+
+## 2026-12-31 17:12  Slice 01  Session start (F01, F02, F03: Capture, Search, Backup)
+Plan (0 open items in `progress/FRICTION.md` and `progress/QUESTIONS.md`):
+- [F01: Entity, DAO, repository, migration for notes] Add `notes` Room entity (sync columns + `raw_text`), DAO, `NoteRepository` enforcing `raw_text` immutability, v1→v2 migration with pre-migration backup (`VACUUM INTO` / WAL checkpoint + `PRAGMA integrity_check`), and repository/migration tests
+- [F01: Capture box and save flow with ViewModel] Build focused capture box on Home + `HomeViewModel` (`StateFlow`), draft autosave/recovery, and recent notes list
+- [F01: Notes list, detail/edit, pin] Build Notes screen (pinned first, newest first), note detail/edit screen, and pin toggle
+- [F01: Trash and Undo] Add soft delete with 5s+ Undo snackbar, Trash screen (reachable from More) with restore & empty-trash confirmation
+- [F02: FTS table and index maintenance, rebuild action] Add `notes_fts` (FTS5 own text copy + I/U/D triggers on fresh install and migration), `tags` + `record_tags` entities/DAOs/repositories, and manual 'Rebuild search index' action
+- [F02: Search screen, Tag CRUD, `#tag` entry, 10k benchmark] Build Search screen (`ORDER BY rank` + snippets), tag picker/filter chips, `#tag` suggestion/creation in capture box, and 10,000-note search benchmark + `EXPLAIN QUERY PLAN`
+- [F03: Backup/export engine, recovery screen, UI] Write `docs/export-format.md`, build `.memento` zip export/restore + pre-restore backup + recovery screen + Settings backup/restore UI + uncheckpointed WAL & round-trip tests
+- [F01/F02/F03: Seed tool, polish, phone check] Add synthetic seed tool (5k/10k notes), verify smooth scroll & startup times on POCO M2 Pro, run `build lintDebug` and `connectedAndroidTest`
+
+## 2026-12-31 17:40  Slice 01  F01, F02, F03 built and verified on POCO M2 Pro
+Done:
+- **F01:** `notes` Room v2 table + `MIGRATION_1_2` + `PreMigrationBackup` (`VACUUM INTO` + `PRAGMA integrity_check` + version-change guard), `HomeScreen` + `HomeViewModel` + `SharedPrefsDraftStore`, `NotesListScreen`, `NoteDetailScreen` (edit, pin, delete), `TrashScreen` (restore, empty trash) + 10s Undo snackbar, `MoreScreen`, and 5,000-note synthetic seed tool.
+- **F02:** `notes_fts` (FTS5 own text copy + I/U/D triggers on fresh install & `MIGRATION_2_3`), `tags` + `record_tags`, `RoomSearchAndTagRepository` (`ORDER BY rank`, `EXPLAIN QUERY PLAN`, `rebuildSearchIndex`), `SearchScreen`, `#tag` capture suggestions, and tag chips on `NoteDetailScreen`.
+- **F03:** `docs/export-format.md`, `RoomBackupRepository` (`.memento` zip export/preview/restore with SHA-256 + pre-restore backup), and `BackupScreen` (SAF CreateDocument/OpenDocument + preview dialog).
+Evidence:
+- `.\gradlew.bat build lintDebug installDebug`: `BUILD SUCCESSFUL` (294 tasks), installed on `POCO M2 Pro - 12`
+- `.\gradlew.bat :data:connectedDebugAndroidTest`: **8/8 tests passed** on `POCO M2 Pro - 12` (`DatabaseAndMigrationTest`, `Fts5AndTagTest`, `BackupRepositoryTest`, `SearchBenchmarkTest`)
+- `F02_BENCHMARK` on POCO M2 Pro: 10k notes FTS5 `ORDER BY rank` p95 = **75.52 ms** (budget < 200 ms); `EXPLAIN QUERY PLAN`: `SCAN notes_fts VIRTUAL TABLE INDEX 32:M3 ; SEARCH n USING INDEX sqlite_autoindex_notes_1 (id=?)`
+Next:
+- Developer to test daily capture, search, 5,000-note seed/scroll, and `.memento` backup/restore on the POCO M2 Pro, then review `progress/reviews/slice-01.md`.
