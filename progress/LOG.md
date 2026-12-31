@@ -58,3 +58,15 @@ Decisions:
 - Use FTS5 via raw SQL + triggers on `BundledSQLiteDriver` (confirms ADR-0003; well within < 200 ms search and < 100 ms 2-hop budgets)
 Next:
 - Build `spikes/S02/` (Share intake + ML Kit poster OCR)
+
+## 2026-12-31 16:41  Slice 00  Spikes S02, S03, and S04 installed on POCO M2 Pro
+Done:
+- Built & installed `spikes/S02/` (Share intake inspector + bundled ML Kit Latin OCR `16.0.1`)
+- Built & installed `spikes/S03/` (Exact alarm + `BootReceiver` + MIUI permission shortcuts + event log)
+- Built S04 design tokens & `DesignGalleryScreen` in `:designsystem`, wired into **LifeOS** `Gallery` tab, and installed on `POCO M2 Pro - 12`
+Evidence:
+- `spikes/S02`: `.\gradlew.bat installDebug` passed (`BUILD SUCCESSFUL in 1m 19s`)
+- `spikes/S03`: `.\gradlew.bat installDebug` passed (`BUILD SUCCESSFUL in 1m 6s`)
+- Root `:designsystem:test :app:test :app:installDebug` passed (`BUILD SUCCESSFUL in 33s`)
+Next:
+- Developer to test S02 (share from WhatsApp/Instagram/browser + 10 posters offline), S03 (MIUI alarm matrix), and S04 (pick seed palette & product name) on the POCO M2 Pro

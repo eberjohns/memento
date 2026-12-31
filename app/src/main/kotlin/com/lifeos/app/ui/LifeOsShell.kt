@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -25,6 +26,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.lifeos.designsystem.component.PlaceholderBanner
+import com.lifeos.designsystem.gallery.DesignGalleryScreen
 
 private enum class TopLevelDestination(
     val route: String,
@@ -33,6 +35,7 @@ private enum class TopLevelDestination(
 ) {
     Home(route = "home", label = "Home", icon = Icons.Default.Home),
     Notes(route = "notes", label = "Notes", icon = Icons.Default.Edit),
+    Gallery(route = "gallery", label = "Gallery", icon = Icons.Default.Star),
 }
 
 @Composable
@@ -84,6 +87,9 @@ fun LifeOsShell(
                     title = "Notes (Placeholder)",
                     subtitle = "Quick capture and notes will be built in Slice 01.",
                 )
+            }
+            composable(TopLevelDestination.Gallery.route) {
+                DesignGalleryScreen()
             }
         }
     }
