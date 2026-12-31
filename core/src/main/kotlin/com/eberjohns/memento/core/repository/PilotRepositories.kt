@@ -1,0 +1,84 @@
+package com.eberjohns.memento.core.repository
+
+import com.eberjohns.memento.core.model.Checklist
+import com.eberjohns.memento.core.model.ChecklistItem
+import com.eberjohns.memento.core.model.Completion
+import com.eberjohns.memento.core.model.DayViewData
+import com.eberjohns.memento.core.model.DiaryEntry
+import com.eberjohns.memento.core.model.Event
+import com.eberjohns.memento.core.model.Habit
+import com.eberjohns.memento.core.model.Proposal
+import com.eberjohns.memento.core.model.Relation
+import com.eberjohns.memento.core.model.RelationOrigin
+import com.eberjohns.memento.core.model.Reminder
+import kotlinx.coroutines.flow.Flow
+
+interface RelationRepository {
+    fun observeRelationsFor(recordType: String, recordId: String): Flow<List<Relation>>
+    suspend fun link(
+        sourceType: String,
+        sourceId: String,
+        targetType: String,
+        targetId: String,
+        relationType: String,
+        origin: RelationOrigin = RelationOrigin.MANUAL,
+    ): Relation
+    suspend fun unlink(relationId: String)
+    suspend fun neighbors(recordType: String, recordId: String, depth: Int = 2): List<String>
+}
+
+interface PlanRepository {
+    fun observeActiveHabits(): Flow<List<Habit>>
+    fun observeTodayCompletions(localDate: String): Flow<List<Completion>>
+    fun observeChecklists(): Flow<List<Checklist>>
+    fun observeChecklistItems(checklistId: String): Flow<List<ChecklistItem>>
+    suspend fun createHabit(title: String, targetMinutes: Int? = null): Habit
+    suspend fun toggleHabitForDate(habitId: String, localDate: String, minutes: Int? = null)
+    suspend fun createChecklist(title: String, kind: String = "daily"): Checklist
+    suspend fun addChecklistItem(checklistId: String, text: String): ChecklistItem
+    suspend fun toggleChecklistItem(itemId: String, localDate: String)
+}
+
+interface DiaryRepository {
+    fun observeDayView(localDate: String, dayStartMs: Long, dayEndMs: Long): Flow<DayViewData>
+    suspend fun saveDiaryEntry(localDate: String, body: String): DiaryEntry
+}
+
+interface EventRepository {
+    fun observeAllEvents(): Flow<List<Event>>
+    suspend fun createEvent(
+        title: String,
+        startAt: Long,
+        endAt: Long? = null,
+        tz: String,
+        allDay: Boolean = false,
+        eventType: String = "personal",
+        location: String? = null,
+        notes: String? = null,
+        reminderMinutesBefore: Int? = 30,
+    ): Event
+    suspend fun getPendingReminders(): List<Reminder>
+    suspend fun markReminderFired(id: String)
+}
+
+interface IntakeRepository {
+    fun observePendingProposals(): Flow<List<Proposal>>
+    suspend fun saveSharedIntakeAndProposal(
+        sourceApp: String?,
+        rawText: String?,
+        ocrText: String?,
+        uris: List<String>,
+        parsedTitle: String,
+        parsedStartAt: Long?,
+        parsedLocation: String?,
+    ): Proposal
+    suspend fun confirmProposalToEvent(
+        proposalId: String,
+        title: String,
+        startAt: Long,
+        tz: String,
+        location: String?,
+        reminderMinutesBefore: Int? = 30,
+    ): Event
+    suspend fun dismissProposal(proposalId: String)
+}
