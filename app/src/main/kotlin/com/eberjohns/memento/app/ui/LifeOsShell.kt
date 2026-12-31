@@ -25,8 +25,12 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import com.eberjohns.memento.app.BuildConfig
 import com.eberjohns.memento.app.feature.home.HomeRoute
+import com.eberjohns.memento.app.feature.notes.NoteDetailRoute
+import com.eberjohns.memento.app.feature.notes.NotesListRoute
 import com.eberjohns.memento.designsystem.component.PlaceholderBanner
 import com.eberjohns.memento.designsystem.gallery.DesignGalleryScreen
 
@@ -48,6 +52,7 @@ fun LifeOsShell(
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
+    val isDetailRoute = currentDestination?.route?.startsWith("note/") == true
     val visibleDestinations = if (BuildConfig.DEBUG) {
         TopLevelDestination.entries
     } else {
@@ -57,23 +62,25 @@ fun LifeOsShell(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         bottomBar = {
-            NavigationBar {
-                visibleDestinations.forEach { destination ->
-                    val selected = currentDestination?.hierarchy?.any { it.route == destination.route } == true
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            navController.navigate(destination.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
+            if (!isDetailRoute) {
+                NavigationBar {
+                    visibleDestinations.forEach { destination ->
+                        val selected = currentDestination?.hierarchy?.any { it.route == destination.route } == true
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                navController.navigate(destination.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Icon(imageVector = destination.icon, contentDescription = destination.label) },
-                        label = { Text(destination.label) },
-                    )
+                            },
+                            icon = { Icon(imageVector = destination.icon, contentDescription = destination.label) },
+                            label = { Text(destination.label) },
+                        )
+                    }
                 }
             }
         },
@@ -85,15 +92,26 @@ fun LifeOsShell(
         ) {
             composable(TopLevelDestination.Home.route) {
                 HomeRoute(
-                    onNoteClick = {
-                        navController.navigate(TopLevelDestination.Notes.route)
+                    onNoteClick = { noteId ->
+                        navController.navigate("note/$noteId")
                     },
                 )
             }
             composable(TopLevelDestination.Notes.route) {
-                PlaceholderScreen(
-                    title = "Notes (Placeholder)",
-                    subtitle = "Quick capture and notes will be built in Slice 01.",
+                NotesListRoute(
+                    onNoteClick = { noteId ->
+                        navController.navigate("note/$noteId")
+                    },
+                )
+            }
+            composable(
+                route = "note/{noteId}",
+                arguments = listOf(navArgument("noteId") { type = NavType.StringType }),
+            ) { backStackEntry ->
+                val noteId = backStackEntry.arguments?.getString("noteId") ?: return@composable
+                NoteDetailRoute(
+                    noteId = noteId,
+                    onBack = { navController.popBackStack() },
                 )
             }
             if (BuildConfig.DEBUG) {
