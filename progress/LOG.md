@@ -70,3 +70,10 @@ Evidence:
 - Root `:designsystem:test :app:test :app:installDebug` passed (`BUILD SUCCESSFUL in 33s`)
 Next:
 - Developer to test S02 (share from WhatsApp/Instagram/browser + 10 posters offline), S03 (MIUI alarm matrix), and S04 (pick seed palette & product name) on the POCO M2 Pro
+
+## 2026-12-31 16:43  Slice 00  S04 decision recorded
+Done:
+- Recorded S04 choices: **Sage** (`#1B6B5A`) seed palette and product name **Memento**; final UI polish deferred until core features are built
+- Updated `app/src/main/res/values/strings.xml` (`app_name = Memento`) and `docs/spikes/S04-design-tokens.md`
+Next:
+- Waiting for developer's S02 (share/OCR) and S03 (MIUI reminders) phone test results, then wrap up Slice 00 review (`request-review`).

@@ -18,3 +18,8 @@ The developer chooses the look and name; the agent presents options and records 
 
 ## Output
 Final seed color and fonts recorded in the UX doc; product name decision (or explicit "later") in `progress/ROADMAP.md`.
+
+**Decision (2026-12-31):**
+- **Seed palette:** **Sage** (`#1B6B5A`, light & dark Material 3 schemes in `:designsystem`)
+- **Product name:** **Memento**
+- **UI polish:** Deferred until core features are built; keep the clean Sage Material 3 tokens for now.
