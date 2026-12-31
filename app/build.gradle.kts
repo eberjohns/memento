@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.lifeos.app"
+    namespace = "com.eberjohns.memento.app"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.lifeos.app"
+        applicationId = "com.eberjohns.memento.app"
         minSdk = 31
         targetSdk = 36
         versionCode = 1
@@ -39,6 +39,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

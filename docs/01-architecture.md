@@ -21,7 +21,7 @@ Related ADRs: 0001, 0002, 0003, 0014, 0015, 0017, 0018.
 
 ## Gradle modules
 ```
-lifeos/
+Memento/
   AGENTS.md  README.md  GETTING-STARTED.md
   .agents/  docs/  progress/  prompts/  templates/
   gradle/libs.versions.toml      version catalog: all dependency versions in one file

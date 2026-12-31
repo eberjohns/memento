@@ -65,7 +65,7 @@ The screen lets the user type in the diary entry and add moments; everything els
 ## 5. AI context pack (F09)
 Built by `ContextPackBuilder` in `:core`. Output is plain text the user copies or shares; the app never sends it anywhere itself.
 ```
-# LifeOS context
+# Memento context
 Generated: <local time>   Subject: <type> "<title>"   Depth: 2   Items: N
 
 ## Instructions for the assistant

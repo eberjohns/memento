@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.lifeos.data"
+    namespace = "com.eberjohns.memento.data"
     compileSdk = 36
 
     defaultConfig {

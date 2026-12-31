@@ -3,7 +3,7 @@
 Copy, fill in and send to Claude (connect GitHub in Claude's settings, or paste the review request):
 
 ---
-Slice NN review for LifeOS (Kotlin/Android).
+Slice NN review for Memento (Kotlin/Android).
 Repo: <github link>   Tag: slice-NN-done   Commit range: <first>..<last>
 
 Please read `progress/reviews/slice-NN.md`, the slice's feature file(s), and the code under "Where to look first". Also check `progress/LOG.md`, `progress/FRICTION.md`, `progress/QUESTIONS.md`.

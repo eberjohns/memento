@@ -84,3 +84,11 @@ Done:
 - Updated `progress/checklists/slice-00.md`, `progress/ROADMAP.md` (marked Slice 00 `[~]`), and created `progress/reviews/slice-00.md`
 Next:
 - Developer to send `progress/reviews/slice-00.md` to Claude for Slice 00 checkpoint review; then merge `slice-00-foundation` to `main`, tag `slice-00-done`, and start Slice 01.
+
+## 2026-12-31 17:04  Slice 00  Cleanup, package rename, and closeout
+Done:
+- Renamed `applicationId`, namespaces, and packages to `com.eberjohns.memento` (leaving `spikes/` untouched), DB file to `memento.db`, backup extension to `.memento`, and `LifeOS` mentions in `docs/` and `prompts/` to `Memento`
+- Gated the Design Gallery tab in `LifeOsShell` on `BuildConfig.DEBUG`
+- Updated `docs/features/F02-search-tags.md` (FTS5 own text copy, I/U/D triggers, fresh + migration creation, rebuild action, `ORDER BY rank` + query plan benchmark) and `docs/features/F03-backup-export-migrations.md` (`VACUUM INTO`/WAL checkpoint, `PRAGMA integrity_check`, version-change-only guard, uncheckpointed WAL test)
+- Updated `.agents/skills/request-review/SKILL.md` and `progress/reviews/slice-00.md` to use repo-relative links
+- Marked Slice 00 `[x]` in `progress/ROADMAP.md` and updated `progress/CURRENT.md` to Slice 01

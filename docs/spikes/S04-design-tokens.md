@@ -4,7 +4,7 @@
 **Time box:** about half a day. **Output type:** a small themed gallery inside `:designsystem` (not a feature).
 
 ## Question
-What accent color, typography and component style make LifeOS feel calm and good on the phone, in light and dark?
+What accent color, typography and component style make Memento feel calm and good on the phone, in light and dark?
 
 ## Procedure
 1. In `:designsystem` create the Material 3 theme with tokens from the UX doc (color scheme from one seed, type scale, spacing constants, shapes, motion durations).

@@ -44,14 +44,14 @@ Bootstrapped the multi-module Android project (`:app`, `:designsystem`, `:data`,
 2. Is it okay to defer the remaining S02 (Instagram/browser/10-poster) and S03 (reboot/Autostart/+60m) matrix cells to F12 and F10, or should we complete them before starting Slice 01?
 
 ## Where to look first (5 to 10 files, one line each)
-- [gradle/libs.versions.toml](file:///e:/git_repos/memento/gradle/libs.versions.toml) — pinned AGP, Kotlin, Room 2.7.1, Compose BOM, Koin, Coroutines versions.
-- [core/src/main/kotlin/com/lifeos/core/id/IdGenerator.kt](file:///e:/git_repos/memento/core/src/main/kotlin/com/lifeos/core/id/IdGenerator.kt) — monotonic UUIDv7 generator.
-- [core/src/test/kotlin/com/lifeos/core/NoAndroidImportsTest.kt](file:///e:/git_repos/memento/core/src/test/kotlin/com/lifeos/core/NoAndroidImportsTest.kt) — enforces pure-Kotlin `:core`.
-- [data/src/main/kotlin/com/lifeos/data/db/LifeOsDatabase.kt](file:///e:/git_repos/memento/data/src/main/kotlin/com/lifeos/data/db/LifeOsDatabase.kt) — Room v1 with `BundledSQLiteDriver`.
-- [data/src/androidTest/kotlin/com/lifeos/data/DatabaseAndMigrationTest.kt](file:///e:/git_repos/memento/data/src/androidTest/kotlin/com/lifeos/data/DatabaseAndMigrationTest.kt) — on-device DB + migration harness test.
-- [designsystem/src/main/kotlin/com/lifeos/designsystem/theme/Theme.kt](file:///e:/git_repos/memento/designsystem/src/main/kotlin/com/lifeos/designsystem/theme/Theme.kt) — Sage Material 3 light/dark theme.
-- [app/src/main/kotlin/com/lifeos/app/ui/LifeOsShell.kt](file:///e:/git_repos/memento/app/src/main/kotlin/com/lifeos/app/ui/LifeOsShell.kt) — navigation shell + DB recovery stub.
-- [spikes/S01/app/src/androidTest/kotlin/com/lifeos/spike/s01/S01BenchmarkTest.kt](file:///e:/git_repos/memento/spikes/S01/app/src/androidTest/kotlin/com/lifeos/spike/s01/S01BenchmarkTest.kt) — FTS4 vs FTS5, v1→v2 migration + backup, 2-hop benchmark.
+- [gradle/libs.versions.toml](gradle/libs.versions.toml) — pinned AGP, Kotlin, Room 2.7.1, Compose BOM, Koin, Coroutines versions.
+- [core/src/main/kotlin/com/eberjohns/memento/core/id/IdGenerator.kt](core/src/main/kotlin/com/eberjohns/memento/core/id/IdGenerator.kt) — monotonic UUIDv7 generator.
+- [core/src/test/kotlin/com/eberjohns/memento/core/NoAndroidImportsTest.kt](core/src/test/kotlin/com/eberjohns/memento/core/NoAndroidImportsTest.kt) — enforces pure-Kotlin `:core`.
+- [data/src/main/kotlin/com/eberjohns/memento/data/db/LifeOsDatabase.kt](data/src/main/kotlin/com/eberjohns/memento/data/db/LifeOsDatabase.kt) — Room v1 (`memento.db`) with `BundledSQLiteDriver`.
+- [data/src/androidTest/kotlin/com/eberjohns/memento/data/DatabaseAndMigrationTest.kt](data/src/androidTest/kotlin/com/eberjohns/memento/data/DatabaseAndMigrationTest.kt) — on-device DB + migration harness test.
+- [designsystem/src/main/kotlin/com/eberjohns/memento/designsystem/theme/Theme.kt](designsystem/src/main/kotlin/com/eberjohns/memento/designsystem/theme/Theme.kt) — Sage Material 3 light/dark theme.
+- [app/src/main/kotlin/com/eberjohns/memento/app/ui/LifeOsShell.kt](app/src/main/kotlin/com/eberjohns/memento/app/ui/LifeOsShell.kt) — navigation shell (Gallery tab debug-only) + DB recovery stub.
+- [spikes/S01/app/src/androidTest/kotlin/com/lifeos/spike/s01/S01BenchmarkTest.kt](spikes/S01/app/src/androidTest/kotlin/com/lifeos/spike/s01/S01BenchmarkTest.kt) — FTS4 vs FTS5, v1→v2 migration + backup, 2-hop benchmark.
 
 ## Friction reported by the developer this week
 - None reported yet.

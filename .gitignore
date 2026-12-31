@@ -15,9 +15,9 @@ captures/
 .navigation/
 .externalNativeBuild/
 
-# LifeOS additions
+# Memento additions
 private/
-*.lifeos
+*.memento
 *.db
 *.sqlite
 models/

@@ -11,8 +11,8 @@
 Find anything quickly and organize lightly: full-text search and tags added in two taps.
 
 ## In scope
-- FTS index over note title and body, maintained by repository writes (choice from S01)
-- Search screen: results as you type with highlighted snippets, recent searches
+- FTS5 index over note title and body (`notes_fts` as an FTS5 table holding its own text copy, maintained by insert, update, and delete triggers; created on both fresh install and migrations; plus a manual 'Rebuild search index' action)
+- Search screen: results as you type (`ORDER BY rank`) with highlighted snippets, recent searches
 - Tags: create, rename, delete, add/remove, filter chips
 - Typing `#word` in the capture box offers tags (user confirms)
 - `record_tags` is generic so any record type can be tagged later
@@ -33,7 +33,7 @@ Find anything quickly and organize lightly: full-text search and tags added in t
 - Corrupt index: Settings action 'Rebuild search index'
 
 ## Acceptance criteria (record evidence for each in `progress/LOG.md`)
-- [ ] Search p95 under 200 ms with 10,000 seeded notes on the phone
+- [ ] Search p95 under 200 ms with 10,000 seeded notes on the phone using `ORDER BY rank`, with `EXPLAIN QUERY PLAN` recorded
 - [ ] Deleted notes never appear in results
 - [ ] Renaming a tag updates all notes without touching `raw_text`
 - [ ] Removing a tag from a note soft-deletes the `record_tags` row

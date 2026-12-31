@@ -1,19 +1,19 @@
 # CURRENT
 
-**Active slice:** 00: Foundation and spikes
-**Branch:** `slice-00-foundation`
-**Checklist:** `progress/checklists/slice-00.md`
-**Features/spikes:** F00, S01, S02, S03, S04
+**Active slice:** 01: Capture, search, backup
+**Branch:** `slice-01-capture-search-backup`
+**Checklist:** `progress/checklists/slice-01.md`
+**Features/spikes:** F01, F02, F03
 
 ## Load only these
-- `progress/checklists/slice-00.md`
-- `docs/features/F00-project-foundation.md`
-- `docs/spikes/S01-room-fts-migrations.md`, `S02-share-and-poster-ocr.md`, `S03-reminders-on-miui.md`, `S04-design-tokens.md`
-- `docs/01-architecture.md` (section "Gradle modules")
-- Skills as needed: `run-spike`, `write-adr`, `explain-concept`
+- `progress/checklists/slice-01.md`
+- `docs/features/F01-quick-capture-notes.md`, `F02-search-tags.md`, `F03-backup-export-migrations.md`
+- `docs/02-data-model.md` (notes, tags, record_tags, notes_fts, sync columns)
+- `docs/spikes/S01-room-fts-migrations.md`
+- Skills as needed: `add-entity`, `add-screen`, `write-migration`
 
 ## Status
-Not started. First action: complete `GETTING-STARTED.md` steps A to E, then run `prompts/00-bootstrap.md`.
+Not started.
 
 ## Next after this slice
-Slice 01: `docs/features/F01-quick-capture-notes.md` (after sending Claude the slice 0 results).
+Slice 02: `docs/features/F04-graph-core.md` (after sending Claude the slice 01 review).

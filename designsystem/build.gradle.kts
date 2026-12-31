@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.lifeos.designsystem"
+    namespace = "com.eberjohns.memento.designsystem"
     compileSdk = 36
 
     defaultConfig {

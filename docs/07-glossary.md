@@ -2,7 +2,7 @@
 
 - **Hub**: the laptop's database and sync host; canonical copy that devices sync with.
 - **Client**: the phone app (and any other device syncing to the hub).
-- **Record**: any stored LifeOS item (note, task, event, and so on).
+- **Record**: any stored Memento item (note, task, event, and so on).
 - **Raw text**: original input exactly as captured; immutable.
 - **Capture**: an input event (typed, spoken, shared) before or while it becomes a record.
 - **Proposal**: a suggested structure (event, task, link) derived from a capture; needs user confirmation.
