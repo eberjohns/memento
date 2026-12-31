@@ -1,0 +1,17 @@
+
+# LifeOS additions
+private/
+*.lifeos
+*.db
+*.sqlite
+models/
+*.onnx
+*.wav
+*.m4a
+*.mp3
+.env
+*.key
+*.pem
+*.jks
+key.properties
+local.properties
