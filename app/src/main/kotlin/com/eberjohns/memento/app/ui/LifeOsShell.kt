@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
@@ -24,6 +25,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,14 +42,18 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.eberjohns.memento.app.BuildConfig
 import com.eberjohns.memento.app.feature.backup.BackupRoute
+import com.eberjohns.memento.app.feature.diary.DiaryRoute
 import com.eberjohns.memento.app.feature.home.HomeRoute
 import com.eberjohns.memento.app.feature.more.MoreScreen
 import com.eberjohns.memento.app.feature.notes.NoteDetailRoute
 import com.eberjohns.memento.app.feature.notes.NotesListRoute
+import com.eberjohns.memento.app.feature.plan.PlanRoute
+import com.eberjohns.memento.app.feature.plan.PlanViewModel
 import com.eberjohns.memento.app.feature.search.SearchRoute
 import com.eberjohns.memento.app.feature.trash.TrashRoute
 import com.eberjohns.memento.designsystem.gallery.DesignGalleryScreen
 import kotlinx.coroutines.launch
+import org.koin.androidx.compose.koinViewModel
 
 private enum class TopLevelDestination(
     val route: String,
@@ -56,6 +62,8 @@ private enum class TopLevelDestination(
 ) {
     Home(route = "home", label = "Home", icon = Icons.Default.Home),
     Notes(route = "notes", label = "Notes", icon = Icons.Default.Edit),
+    Plan(route = "plan", label = "Plan", icon = Icons.Default.DateRange),
+    Diary(route = "diary", label = "Diary", icon = Icons.Default.Star),
     More(route = "more", label = "More", icon = Icons.Default.Menu),
     Gallery(route = "gallery", label = "Gallery", icon = Icons.Default.Star),
 }
@@ -64,6 +72,7 @@ private enum class TopLevelDestination(
 @Composable
 fun LifeOsShell(
     deviceId: String?,
+    sharedProposalTick: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
@@ -78,11 +87,30 @@ fun LifeOsShell(
     val visibleDestinations = if (BuildConfig.DEBUG) {
         TopLevelDestination.entries
     } else {
-        listOf(TopLevelDestination.Home, TopLevelDestination.Notes, TopLevelDestination.More)
+        listOf(
+            TopLevelDestination.Home,
+            TopLevelDestination.Notes,
+            TopLevelDestination.Plan,
+            TopLevelDestination.Diary,
+            TopLevelDestination.More,
+        )
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val planViewModel: PlanViewModel = koinViewModel()
+
+    LaunchedEffect(sharedProposalTick) {
+        if (sharedProposalTick > 0) {
+            planViewModel.onSelectSubTab(1)
+            navController.navigate(TopLevelDestination.Plan.route) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+            snackbarHostState.showSnackbar("Shared event ready to review in Plan -> Calendar")
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -141,6 +169,12 @@ fun LifeOsShell(
                         navController.navigate("note/$noteId")
                     },
                 )
+            }
+            composable(TopLevelDestination.Plan.route) {
+                PlanRoute(viewModel = planViewModel)
+            }
+            composable(TopLevelDestination.Diary.route) {
+                DiaryRoute()
             }
             composable(TopLevelDestination.More.route) {
                 MoreScreen(

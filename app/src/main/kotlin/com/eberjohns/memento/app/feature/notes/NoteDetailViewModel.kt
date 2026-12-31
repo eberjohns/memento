@@ -2,9 +2,13 @@ package com.eberjohns.memento.app.feature.notes
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.eberjohns.memento.core.model.Event
 import com.eberjohns.memento.core.model.Note
+import com.eberjohns.memento.core.model.Relation
 import com.eberjohns.memento.core.model.Tag
+import com.eberjohns.memento.core.repository.EventRepository
 import com.eberjohns.memento.core.repository.NoteRepository
+import com.eberjohns.memento.core.repository.RelationRepository
 import com.eberjohns.memento.core.repository.SearchAndTagRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,6 +21,8 @@ data class NoteDetailUiState(
     val title: String = "",
     val body: String = "",
     val tags: List<Tag> = emptyList(),
+    val relations: List<Relation> = emptyList(),
+    val availableEvents: List<Event> = emptyList(),
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val savedMessage: String? = null,
@@ -27,6 +33,8 @@ class NoteDetailViewModel(
     private val noteId: String,
     private val noteRepository: NoteRepository,
     private val searchAndTagRepository: SearchAndTagRepository? = null,
+    private val relationRepository: RelationRepository? = null,
+    private val eventRepository: EventRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(NoteDetailUiState())
@@ -58,6 +66,20 @@ class NoteDetailViewModel(
             viewModelScope.launch {
                 searchAndTagRepository.observeTagsForRecord("note", noteId).collect { noteTags ->
                     _uiState.update { it.copy(tags = noteTags) }
+                }
+            }
+        }
+        if (relationRepository != null) {
+            viewModelScope.launch {
+                relationRepository.observeRelationsFor("note", noteId).collect { rels ->
+                    _uiState.update { it.copy(relations = rels) }
+                }
+            }
+        }
+        if (eventRepository != null) {
+            viewModelScope.launch {
+                eventRepository.observeAllEvents().collect { evs ->
+                    _uiState.update { it.copy(availableEvents = evs) }
                 }
             }
         }
@@ -124,6 +146,26 @@ class NoteDetailViewModel(
         val repo = searchAndTagRepository ?: return
         viewModelScope.launch {
             repo.removeTagFromRecord("note", noteId, tagId)
+        }
+    }
+
+    fun onLinkToEvent(eventId: String) {
+        val repo = relationRepository ?: return
+        viewModelScope.launch {
+            repo.link(
+                sourceType = "note",
+                sourceId = noteId,
+                targetType = "event",
+                targetId = eventId,
+                relationType = "links_to",
+            )
+        }
+    }
+
+    fun onUnlink(relationId: String) {
+        val repo = relationRepository ?: return
+        viewModelScope.launch {
+            repo.unlink(relationId)
         }
     }
 

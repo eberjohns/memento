@@ -13,6 +13,7 @@ Created in Slice 0. Versions live in `gradle/libs.versions.toml`; this file reco
 | `kotlinx-coroutines` (`core`, `android`, `test`) | Async work, Flows, deterministic coroutine tests | Official Kotlin concurrency library (ADR-0014) | 0 |
 | `kotlinx-serialization-json` | Typed JSON serialization for `:core` detail schemas | Official multiplatform Kotlin JSON library (ADR-0014, ADR-0017) | 0 |
 | JUnit 4 + AndroidX Test (`ext.junit`, `runner`, `espresso-core`) | Unit tests and on-device instrumented tests | Standard Android/JVM test runners | 0 |
+| ML Kit Text Recognition (`com.google.mlkit:text-recognition`) | On-device offline Latin OCR for shared posters | Bundled offline model proven in S02 | 2 (Pilot v1) |
 
 ## Toolchain
 | Tool | Version |

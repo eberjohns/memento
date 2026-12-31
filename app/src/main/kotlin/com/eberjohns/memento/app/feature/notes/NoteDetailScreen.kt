@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -64,6 +66,8 @@ fun NoteDetailRoute(
         onTogglePin = viewModel::onTogglePin,
         onAddTag = viewModel::onAddTag,
         onRemoveTag = viewModel::onRemoveTag,
+        onLinkToEvent = viewModel::onLinkToEvent,
+        onUnlink = viewModel::onUnlink,
         onDelete = {
             viewModel.onDelete {
                 onNoteDeleted(noteId, viewModel::onUndoDelete)
@@ -86,6 +90,8 @@ fun NoteDetailScreen(
     modifier: Modifier = Modifier,
     onAddTag: (String) -> Unit = {},
     onRemoveTag: (String) -> Unit = {},
+    onLinkToEvent: (String) -> Unit = {},
+    onUnlink: (String) -> Unit = {},
 ) {
     val pinned = state.note?.pinned == true
 
@@ -226,6 +232,61 @@ fun NoteDetailScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(if (state.isSaving) "Saving..." else "Save changes")
+                    }
+
+                    // Graph links
+                    var showLinkDialog by remember { mutableStateOf(false) }
+                    Text("Connections (${state.relations.size})", style = MaterialTheme.typography.titleSmall)
+                    if (state.relations.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs)) {
+                            state.relations.forEach { rel ->
+                                val targetLabel = if (rel.targetType == "event") {
+                                    state.availableEvents.find { it.id == rel.targetId }?.title ?: rel.targetId.take(8)
+                                } else {
+                                    "${rel.targetType}:${rel.targetId.take(8)}"
+                                }
+                                InputChip(
+                                    selected = true,
+                                    onClick = { onUnlink(rel.id) },
+                                    label = { Text("${rel.relationType}: $targetLabel") },
+                                    trailingIcon = {
+                                        Icon(imageVector = Icons.Default.Close, contentDescription = "Unlink")
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { showLinkDialog = true },
+                        enabled = state.availableEvents.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Link to Event")
+                    }
+
+                    if (showLinkDialog) {
+                        AlertDialog(
+                            onDismissRequest = { showLinkDialog = false },
+                            title = { Text("Link to Event") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs)) {
+                                    state.availableEvents.take(8).forEach { ev ->
+                                        OutlinedButton(
+                                            onClick = {
+                                                onLinkToEvent(ev.id)
+                                                showLinkDialog = false
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text(ev.title)
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { showLinkDialog = false }) { Text("Close") }
+                            },
+                        )
                     }
                 }
             }
