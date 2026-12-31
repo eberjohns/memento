@@ -1,0 +1,25 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimal notebook / bookmark silhouette -->
+    <path
+        android:fillColor="#FBFDFB"
+        android:pathData="M34,26 C34,23.8 35.8,22 38,22 L70,22 C72.2,22 74,23.8 74,26 L74,84 L54,72 L34,84 Z" />
+    <!-- Connected graph nodes inside the bookmark -->
+    <path
+        android:strokeColor="#1B6B5A"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:pathData="M45,42 L63,42 M45,42 L54,57 M63,42 L54,57" />
+    <path
+        android:fillColor="#1B6B5A"
+        android:pathData="M45,38 a4,4 0 1,0 0,8 a4,4 0 1,0 0,-8 Z" />
+    <path
+        android:fillColor="#1B6B5A"
+        android:pathData="M63,38 a4,4 0 1,0 0,8 a4,4 0 1,0 0,-8 Z" />
+    <path
+        android:fillColor="#1B6B5A"
+        android:pathData="M54,53 a4,4 0 1,0 0,8 a4,4 0 1,0 0,-8 Z" />
+</vector>

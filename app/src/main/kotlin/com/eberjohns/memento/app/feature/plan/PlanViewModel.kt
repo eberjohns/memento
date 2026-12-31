@@ -23,19 +23,25 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
 data class PlanUiState(
     val todayDate: String = "",
+    val last7Dates: List<String> = emptyList(),
     val habits: List<Habit> = emptyList(),
     val todayCompletions: List<Completion> = emptyList(),
+    val recentCompletions: List<Completion> = emptyList(),
     val checklists: List<Checklist> = emptyList(),
     val activeChecklistItems: List<ChecklistItem> = emptyList(),
     val events: List<Event> = emptyList(),
     val pendingProposals: List<Proposal> = emptyList(),
-    val selectedSubTab: Int = 0, // 0 = Today (Habits & Checklists), 1 = Calendar (Events & Proposals)
+    val selectedSubTab: Int = 0, // 0 = Today (Habits & Checklists), 1 = Calendar (Month Grid + Agenda)
+    val selectedCalendarDate: String = "",
+    val displayedYear: Int = 2026,
+    val displayedMonth: Int = 0, // 0-indexed Calendar.MONTH
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -46,8 +52,17 @@ class PlanViewModel(
     private val intakeRepository: IntakeRepository,
 ) : ViewModel() {
 
-    private val todayDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    private val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    private val todayDate = dateFmt.format(Date())
+    private val last7Dates: List<String> = (6 downTo 0).map { daysAgo ->
+        Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -daysAgo) }.let { dateFmt.format(it.time) }
+    }
+
+    private val initialCal = Calendar.getInstance()
     private val subTabState = MutableStateFlow(0)
+    private val selectedDateState = MutableStateFlow(todayDate)
+    private val displayedYearState = MutableStateFlow(initialCal.get(Calendar.YEAR))
+    private val displayedMonthState = MutableStateFlow(initialCal.get(Calendar.MONTH))
 
     private val firstChecklistItemsFlow = planRepository.observeChecklists().flatMapLatest { lists ->
         val first = lists.firstOrNull()
@@ -57,31 +72,79 @@ class PlanViewModel(
     val uiState: StateFlow<PlanUiState> = combine(
         planRepository.observeActiveHabits(),
         planRepository.observeTodayCompletions(todayDate),
+        planRepository.observeCompletionsBetween(last7Dates.first(), last7Dates.last()),
         planRepository.observeChecklists(),
         firstChecklistItemsFlow,
         eventRepository.observeAllEvents(),
         intakeRepository.observePendingProposals(),
         subTabState,
+        selectedDateState,
+        displayedYearState,
+        displayedMonthState,
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         PlanUiState(
             todayDate = todayDate,
+            last7Dates = last7Dates,
             habits = values[0] as List<Habit>,
             todayCompletions = values[1] as List<Completion>,
-            checklists = values[2] as List<Checklist>,
-            activeChecklistItems = values[3] as List<ChecklistItem>,
-            events = values[4] as List<Event>,
-            pendingProposals = values[5] as List<Proposal>,
-            selectedSubTab = values[6] as Int,
+            recentCompletions = values[2] as List<Completion>,
+            checklists = values[3] as List<Checklist>,
+            activeChecklistItems = values[4] as List<ChecklistItem>,
+            events = values[5] as List<Event>,
+            pendingProposals = values[6] as List<Proposal>,
+            selectedSubTab = values[7] as Int,
+            selectedCalendarDate = values[8] as String,
+            displayedYear = values[9] as Int,
+            displayedMonth = values[10] as Int,
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = PlanUiState(todayDate = todayDate),
+        initialValue = PlanUiState(
+            todayDate = todayDate,
+            last7Dates = last7Dates,
+            selectedCalendarDate = todayDate,
+            displayedYear = initialCal.get(Calendar.YEAR),
+            displayedMonth = initialCal.get(Calendar.MONTH),
+        ),
     )
 
     fun onSelectSubTab(tab: Int) {
         subTabState.value = tab
+    }
+
+    fun onSelectCalendarDate(dateStr: String) {
+        selectedDateState.value = dateStr
+    }
+
+    fun onPreviousMonth() {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, displayedYearState.value)
+            set(Calendar.MONTH, displayedMonthState.value)
+            set(Calendar.DAY_OF_MONTH, 1)
+            add(Calendar.MONTH, -1)
+        }
+        displayedYearState.value = cal.get(Calendar.YEAR)
+        displayedMonthState.value = cal.get(Calendar.MONTH)
+    }
+
+    fun onNextMonth() {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, displayedYearState.value)
+            set(Calendar.MONTH, displayedMonthState.value)
+            set(Calendar.DAY_OF_MONTH, 1)
+            add(Calendar.MONTH, 1)
+        }
+        displayedYearState.value = cal.get(Calendar.YEAR)
+        displayedMonthState.value = cal.get(Calendar.MONTH)
+    }
+
+    fun onJumpToTodayCalendar() {
+        val cal = Calendar.getInstance()
+        displayedYearState.value = cal.get(Calendar.YEAR)
+        displayedMonthState.value = cal.get(Calendar.MONTH)
+        selectedDateState.value = todayDate
     }
 
     fun onCreateHabit(title: String, targetMinutes: Int?) {

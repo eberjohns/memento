@@ -30,6 +30,7 @@ interface RelationRepository {
 interface PlanRepository {
     fun observeActiveHabits(): Flow<List<Habit>>
     fun observeTodayCompletions(localDate: String): Flow<List<Completion>>
+    fun observeCompletionsBetween(startDate: String, endDate: String): Flow<List<Completion>>
     fun observeChecklists(): Flow<List<Checklist>>
     fun observeChecklistItems(checklistId: String): Flow<List<ChecklistItem>>
     suspend fun createHabit(title: String, targetMinutes: Int? = null): Habit

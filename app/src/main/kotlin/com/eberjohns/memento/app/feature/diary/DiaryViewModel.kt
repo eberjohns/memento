@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.eberjohns.memento.core.model.DayViewData
 import com.eberjohns.memento.core.repository.DiaryRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -14,13 +16,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 data class DiaryUiState(
     val date: String = "",
+    val dayLabel: String = "",
     val dayView: DayViewData? = null,
     val draftBody: String = "",
-    val savedMessage: String? = null,
+    val saveStatus: String = "",
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -29,10 +33,14 @@ class DiaryViewModel(
 ) : ViewModel() {
 
     private val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    private val labelFmt = SimpleDateFormat("dd/MM/yyyy EEE", Locale.US)
+    private val timeFmt = SimpleDateFormat("HH:mm", Locale.US)
+
     private val dayOffsetState = MutableStateFlow(0)
     private val draftBodyState = MutableStateFlow("")
     private val lastLoadedDate = MutableStateFlow("")
-    private val savedMessageState = MutableStateFlow<String?>(null)
+    private val saveStatusState = MutableStateFlow("")
+    private var autoSaveJob: Job? = null
 
     private val dayViewFlow = dayOffsetState.flatMapLatest { offset ->
         val (dateStr, startMs, endMs) = dayBounds(offset)
@@ -42,17 +50,21 @@ class DiaryViewModel(
     val uiState: StateFlow<DiaryUiState> = combine(
         dayViewFlow,
         draftBodyState,
-        savedMessageState,
-    ) { dayView, draftBody, savedMsg ->
+        saveStatusState,
+        dayOffsetState,
+    ) { dayView, draftBody, status, offset ->
         if (lastLoadedDate.value != dayView.date) {
             lastLoadedDate.value = dayView.date
             draftBodyState.value = dayView.diaryEntry?.body ?: ""
+            saveStatusState.value = if (dayView.diaryEntry != null) "Saved" else ""
         }
+        val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, offset) }
         DiaryUiState(
             date = dayView.date,
+            dayLabel = labelFmt.format(cal.time).uppercase(Locale.US),
             dayView = dayView,
             draftBody = draftBody,
-            savedMessage = savedMsg,
+            saveStatus = status,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -61,25 +73,67 @@ class DiaryViewModel(
     )
 
     fun onPreviousDay() {
-        savedMessageState.value = null
+        flushSaveImmediately()
         dayOffsetState.value -= 1
     }
 
     fun onNextDay() {
-        savedMessageState.value = null
+        flushSaveImmediately()
         dayOffsetState.value += 1
     }
 
-    fun onBodyChange(body: String) {
-        savedMessageState.value = null
-        draftBodyState.value = body
+    fun onJumpToToday() {
+        flushSaveImmediately()
+        dayOffsetState.value = 0
     }
 
-    fun onSaveEntry() {
+    fun onBodyChange(newBody: String) {
+        val prevBody = draftBodyState.value
+        val formatted = if (
+            newBody.length == prevBody.length + 1 &&
+            newBody.endsWith("\n") &&
+            prevBody.lines().lastOrNull()?.trimStart()?.startsWith("- ") == true &&
+            prevBody.lines().lastOrNull()?.trim() != "-"
+        ) {
+            "$newBody- "
+        } else {
+            newBody
+        }
+        draftBodyState.value = formatted
+        scheduleAutoSave()
+    }
+
+    fun onInsertTimestampBullet() {
+        val current = draftBodyState.value
+        val nowTime = timeFmt.format(Date())
+        val prefix = when {
+            current.isBlank() -> ""
+            current.endsWith("\n") -> ""
+            else -> "\n"
+        }
+        draftBodyState.value = "$current$prefix- $nowTime - "
+        scheduleAutoSave()
+    }
+
+    private fun scheduleAutoSave() {
         val currentDate = uiState.value.date.ifBlank { return }
-        viewModelScope.launch {
+        autoSaveJob?.cancel()
+        saveStatusState.value = "Saving..."
+        autoSaveJob = viewModelScope.launch {
+            delay(450L)
             diaryRepository.saveDiaryEntry(currentDate, draftBodyState.value)
-            savedMessageState.value = "Diary saved"
+            saveStatusState.value = "Saved"
+        }
+    }
+
+    private fun flushSaveImmediately() {
+        autoSaveJob?.cancel()
+        val currentDate = lastLoadedDate.value.ifBlank { return }
+        val body = draftBodyState.value
+        if (saveStatusState.value == "Saving...") {
+            viewModelScope.launch {
+                diaryRepository.saveDiaryEntry(currentDate, body)
+            }
         }
     }
 

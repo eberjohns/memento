@@ -106,6 +106,9 @@ class RoomPlanRepository(
     override fun observeTodayCompletions(localDate: String): Flow<List<Completion>> =
         dao.observeCompletionsForDate(localDate).map { list -> list.map { it.toDomain() } }
 
+    override fun observeCompletionsBetween(startDate: String, endDate: String): Flow<List<Completion>> =
+        dao.observeCompletionsBetween(startDate, endDate).map { list -> list.map { it.toDomain() } }
+
     override fun observeChecklists(): Flow<List<Checklist>> =
         dao.observeChecklists().map { list -> list.map { it.toDomain() } }
 

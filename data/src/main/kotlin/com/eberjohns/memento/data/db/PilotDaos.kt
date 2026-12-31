@@ -100,6 +100,16 @@ interface PlanDao {
     @Query(
         """
         SELECT * FROM completions
+        WHERE deleted_at IS NULL AND voided_at IS NULL
+          AND occurrence_date >= :startDate AND occurrence_date <= :endDate
+        ORDER BY completed_at DESC
+        """
+    )
+    fun observeCompletionsBetween(startDate: String, endDate: String): Flow<List<CompletionEntity>>
+
+    @Query(
+        """
+        SELECT * FROM completions
         WHERE subject_type = :subjectType AND subject_id = :subjectId AND occurrence_date = :localDate
           AND deleted_at IS NULL AND voided_at IS NULL
         LIMIT 1

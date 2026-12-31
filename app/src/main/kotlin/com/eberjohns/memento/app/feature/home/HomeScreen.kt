@@ -24,13 +24,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eberjohns.memento.core.model.CaptureMethod
 import com.eberjohns.memento.core.model.Note
@@ -73,6 +80,8 @@ fun HomeScreen(
     autoFocusCapture: Boolean = true,
 ) {
     val focusRequester = remember { FocusRequester() }
+    val haptics = LocalHapticFeedback.current
+    var showTitleField by remember(state.draftTitle) { mutableStateOf(state.draftTitle.isNotBlank()) }
 
     LaunchedEffect(autoFocusCapture) {
         if (autoFocusCapture) {
@@ -91,13 +100,15 @@ fun HomeScreen(
                     modifier = Modifier.padding(LifeOsSpacing.sm),
                     verticalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs),
                 ) {
-                    OutlinedTextField(
-                        value = state.draftTitle,
-                        onValueChange = onDraftTitleChange,
-                        label = { Text("Title (optional)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    if (showTitleField) {
+                        OutlinedTextField(
+                            value = state.draftTitle,
+                            onValueChange = onDraftTitleChange,
+                            label = { Text("Title (optional)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     OutlinedTextField(
                         value = state.draftBody,
                         onValueChange = onDraftBodyChange,
@@ -150,10 +161,29 @@ fun HomeScreen(
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs)) {
+                            FilterChip(
+                                selected = showTitleField,
+                                onClick = { showTitleField = !showTitleField },
+                                label = { Text("+ Title") },
+                            )
+                            AssistChip(
+                                onClick = {
+                                    val nowStr = SimpleDateFormat("HH:mm", Locale.US).format(Date())
+                                    val prefix = if (state.draftBody.isBlank() || state.draftBody.endsWith("\n")) "" else "\n"
+                                    onDraftBodyChange("${state.draftBody}$prefix$nowStr - ")
+                                },
+                                label = { Text("+ Time") },
+                            )
+                        }
                         Button(
-                            onClick = onSaveNote,
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSaveNote()
+                            },
                             enabled = state.draftBody.isNotBlank() && !state.isSaving,
                         ) {
                             Text(if (state.isSaving) "Saving..." else "Save")

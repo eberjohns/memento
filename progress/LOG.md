@@ -115,3 +115,13 @@ Evidence:
 - `F02_BENCHMARK` on POCO M2 Pro: 10k notes FTS5 `ORDER BY rank` p95 = **75.52 ms** (budget < 200 ms); `EXPLAIN QUERY PLAN`: `SCAN notes_fts VIRTUAL TABLE INDEX 32:M3 ; SEARCH n USING INDEX sqlite_autoindex_notes_1 (id=?)`
 Next:
 - Developer to test daily capture, search, 5,000-note seed/scroll, and `.memento` backup/restore on the POCO M2 Pro, then review `progress/reviews/slice-01.md`.
+
+## 2026-12-31 19:55  Slice 02 (Pilot v1)  UX/UI upgrade + Memento app icon
+Done:
+- Added Sage (`#1B6B5A`) adaptive app icon (`ic_launcher`, `ic_launcher_round`, monochrome)
+- Upgraded **Home** capture (collapsed `+ Title` chip, `+ Time` chip, haptic save)
+- Upgraded **Diary** (450ms debounced auto-save, automatic `- ` bullet continuation on Enter, one-tap `+ HH:mm - ` timestamp bullet)
+- Built real **Month Grid Calendar** in **Plan → Calendar** (event dots, Today circle, Selected ring, Agenda filter, `+` FAB with Material 3 `DatePicker` + `TimePicker` + reminder chips)
+- Upgraded **Plan → Today** (Habit cards with 7-day momentum dots vs Checklist circular checkboxes with strike-through)
+Evidence:
+- `.\gradlew.bat build lintDebug`: `BUILD SUCCESSFUL in 1m 20s` (293 tasks)
