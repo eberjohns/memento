@@ -8,8 +8,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -19,6 +22,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -39,6 +43,7 @@ import com.eberjohns.memento.app.feature.home.HomeRoute
 import com.eberjohns.memento.app.feature.more.MoreScreen
 import com.eberjohns.memento.app.feature.notes.NoteDetailRoute
 import com.eberjohns.memento.app.feature.notes.NotesListRoute
+import com.eberjohns.memento.app.feature.search.SearchRoute
 import com.eberjohns.memento.app.feature.trash.TrashRoute
 import com.eberjohns.memento.designsystem.gallery.DesignGalleryScreen
 import kotlinx.coroutines.launch
@@ -54,6 +59,7 @@ private enum class TopLevelDestination(
     Gallery(route = "gallery", label = "Gallery", icon = Icons.Default.Star),
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LifeOsShell(
     deviceId: String?,
@@ -63,7 +69,10 @@ fun LifeOsShell(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val isSubRoute = currentDestination?.route?.startsWith("note/") == true ||
-        currentDestination?.route == "trash"
+        currentDestination?.route == "trash" ||
+        currentDestination?.route == "search"
+    val showSearchTopBar = currentDestination?.route == TopLevelDestination.Home.route ||
+        currentDestination?.route == TopLevelDestination.Notes.route
     val visibleDestinations = if (BuildConfig.DEBUG) {
         TopLevelDestination.entries
     } else {
@@ -76,6 +85,18 @@ fun LifeOsShell(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            if (showSearchTopBar) {
+                TopAppBar(
+                    title = { Text("Memento") },
+                    actions = {
+                        IconButton(onClick = { navController.navigate("search") }) {
+                            Icon(imageVector = Icons.Default.Search, contentDescription = "Search notes")
+                        }
+                    },
+                )
+            }
+        },
         bottomBar = {
             if (!isSubRoute) {
                 NavigationBar {
@@ -124,6 +145,15 @@ fun LifeOsShell(
                     onOpenTrash = {
                         navController.navigate("trash")
                     },
+                    onShowMessage = { msg ->
+                        scope.launch { snackbarHostState.showSnackbar(msg) }
+                    },
+                )
+            }
+            composable("search") {
+                SearchRoute(
+                    onBack = { navController.popBackStack() },
+                    onNoteClick = { noteId -> navController.navigate("note/$noteId") },
                 )
             }
             composable("trash") {

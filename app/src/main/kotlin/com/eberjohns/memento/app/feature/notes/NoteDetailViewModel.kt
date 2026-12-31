@@ -3,7 +3,9 @@ package com.eberjohns.memento.app.feature.notes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.eberjohns.memento.core.model.Note
+import com.eberjohns.memento.core.model.Tag
 import com.eberjohns.memento.core.repository.NoteRepository
+import com.eberjohns.memento.core.repository.SearchAndTagRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +16,7 @@ data class NoteDetailUiState(
     val note: Note? = null,
     val title: String = "",
     val body: String = "",
+    val tags: List<Tag> = emptyList(),
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val savedMessage: String? = null,
@@ -23,6 +26,7 @@ data class NoteDetailUiState(
 class NoteDetailViewModel(
     private val noteId: String,
     private val noteRepository: NoteRepository,
+    private val searchAndTagRepository: SearchAndTagRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(NoteDetailUiState())
@@ -47,6 +51,13 @@ class NoteDetailViewModel(
                     } else {
                         current.copy(note = note, isLoading = false)
                     }
+                }
+            }
+        }
+        if (searchAndTagRepository != null) {
+            viewModelScope.launch {
+                searchAndTagRepository.observeTagsForRecord("note", noteId).collect { noteTags ->
+                    _uiState.update { it.copy(tags = noteTags) }
                 }
             }
         }
@@ -97,6 +108,22 @@ class NoteDetailViewModel(
         viewModelScope.launch {
             noteRepository.softDelete(noteId)
             onDeleted()
+        }
+    }
+
+    fun onAddTag(name: String) {
+        val repo = searchAndTagRepository ?: return
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            val tag = repo.createOrGetTag(name)
+            repo.addTagToRecord("note", noteId, tag.id)
+        }
+    }
+
+    fun onRemoveTag(tagId: String) {
+        val repo = searchAndTagRepository ?: return
+        viewModelScope.launch {
+            repo.removeTagFromRecord("note", noteId, tagId)
         }
     }
 

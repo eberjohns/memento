@@ -3,6 +3,8 @@ package com.eberjohns.memento.app.feature.home
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,8 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -47,12 +51,15 @@ fun HomeRoute(
         state = state,
         onDraftTitleChange = viewModel::onDraftTitleChange,
         onDraftBodyChange = viewModel::onDraftBodyChange,
+        onConfirmTag = viewModel::onConfirmExistingTag,
+        onCreateTag = viewModel::onCreateAndConfirmTag,
         onSaveNote = viewModel::onSaveNote,
         onNoteClick = onNoteClick,
         modifier = modifier,
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     state: HomeUiState,
@@ -61,6 +68,8 @@ fun HomeScreen(
     onSaveNote: () -> Unit,
     onNoteClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onConfirmTag: (String) -> Unit = {},
+    onCreateTag: (String) -> Unit = {},
     autoFocusCapture: Boolean = true,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -100,6 +109,38 @@ fun HomeScreen(
                             .fillMaxWidth()
                             .focusRequester(focusRequester),
                     )
+                    if (state.hashQuery != null) {
+                        val query = state.hashQuery
+                        val matching = state.allTags.filter {
+                            query.isBlank() || it.name.contains(query, ignoreCase = true)
+                        }
+                        val exactExists = state.allTags.any { it.name.equals(query, ignoreCase = true) }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs)) {
+                            matching.take(6).forEach { tag ->
+                                FilterChip(
+                                    selected = tag.id in state.confirmedTagIds,
+                                    onClick = { onConfirmTag(tag.id) },
+                                    label = { Text("#${tag.name}") },
+                                )
+                            }
+                            if (query.isNotBlank() && !exactExists) {
+                                AssistChip(
+                                    onClick = { onCreateTag(query) },
+                                    label = { Text("Create #$query?") },
+                                )
+                            }
+                        }
+                    } else if (state.confirmedTagIds.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs)) {
+                            state.allTags.filter { it.id in state.confirmedTagIds }.forEach { tag ->
+                                FilterChip(
+                                    selected = true,
+                                    onClick = { onConfirmTag(tag.id) },
+                                    label = { Text("#${tag.name}") },
+                                )
+                            }
+                        }
+                    }
                     if (state.errorMessage != null) {
                         Text(
                             text = state.errorMessage,
