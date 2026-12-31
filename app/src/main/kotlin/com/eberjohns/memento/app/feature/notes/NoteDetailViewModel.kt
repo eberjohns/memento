@@ -92,4 +92,17 @@ class NoteDetailViewModel(
             noteRepository.setPinned(currentNote.id, !currentNote.pinned)
         }
     }
+
+    fun onDelete(onDeleted: () -> Unit) {
+        viewModelScope.launch {
+            noteRepository.softDelete(noteId)
+            onDeleted()
+        }
+    }
+
+    fun onUndoDelete() {
+        viewModelScope.launch {
+            noteRepository.restore(noteId)
+        }
+    }
 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Button
@@ -40,6 +41,7 @@ import org.koin.core.parameter.parametersOf
 fun NoteDetailRoute(
     noteId: String,
     onBack: () -> Unit,
+    onNoteDeleted: (noteId: String, undoAction: () -> Unit) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: NoteDetailViewModel = koinViewModel(parameters = { parametersOf(noteId) }),
 ) {
@@ -51,6 +53,11 @@ fun NoteDetailRoute(
         onBodyChange = viewModel::onBodyChange,
         onSave = { viewModel.onSave(onSuccess = onBack) },
         onTogglePin = viewModel::onTogglePin,
+        onDelete = {
+            viewModel.onDelete {
+                onNoteDeleted(noteId, viewModel::onUndoDelete)
+            }
+        },
         modifier = modifier,
     )
 }
@@ -64,6 +71,7 @@ fun NoteDetailScreen(
     onBodyChange: (String) -> Unit,
     onSave: () -> Unit,
     onTogglePin: () -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val pinned = state.note?.pinned == true
@@ -92,6 +100,12 @@ fun NoteDetailScreen(
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
+                            )
+                        }
+                        IconButton(onClick = onDelete) {
+                            Icon(
+                                imageVector = Icons.Filled.Delete,
+                                contentDescription = "Delete note",
                             )
                         }
                     }
@@ -199,6 +213,7 @@ private fun NoteDetailLightPreview() {
             onBodyChange = {},
             onSave = {},
             onTogglePin = {},
+            onDelete = {},
         )
     }
 }

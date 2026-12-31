@@ -7,32 +7,41 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.eberjohns.memento.app.BuildConfig
 import com.eberjohns.memento.app.feature.home.HomeRoute
+import com.eberjohns.memento.app.feature.more.MoreScreen
 import com.eberjohns.memento.app.feature.notes.NoteDetailRoute
 import com.eberjohns.memento.app.feature.notes.NotesListRoute
-import com.eberjohns.memento.designsystem.component.PlaceholderBanner
+import com.eberjohns.memento.app.feature.trash.TrashRoute
 import com.eberjohns.memento.designsystem.gallery.DesignGalleryScreen
+import kotlinx.coroutines.launch
 
 private enum class TopLevelDestination(
     val route: String,
@@ -41,6 +50,7 @@ private enum class TopLevelDestination(
 ) {
     Home(route = "home", label = "Home", icon = Icons.Default.Home),
     Notes(route = "notes", label = "Notes", icon = Icons.Default.Edit),
+    More(route = "more", label = "More", icon = Icons.Default.Menu),
     Gallery(route = "gallery", label = "Gallery", icon = Icons.Default.Star),
 }
 
@@ -52,17 +62,22 @@ fun LifeOsShell(
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
-    val isDetailRoute = currentDestination?.route?.startsWith("note/") == true
+    val isSubRoute = currentDestination?.route?.startsWith("note/") == true ||
+        currentDestination?.route == "trash"
     val visibleDestinations = if (BuildConfig.DEBUG) {
         TopLevelDestination.entries
     } else {
-        listOf(TopLevelDestination.Home, TopLevelDestination.Notes)
+        listOf(TopLevelDestination.Home, TopLevelDestination.Notes, TopLevelDestination.More)
     }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            if (!isDetailRoute) {
+            if (!isSubRoute) {
                 NavigationBar {
                     visibleDestinations.forEach { destination ->
                         val selected = currentDestination?.hierarchy?.any { it.route == destination.route } == true
@@ -104,6 +119,16 @@ fun LifeOsShell(
                     },
                 )
             }
+            composable(TopLevelDestination.More.route) {
+                MoreScreen(
+                    onOpenTrash = {
+                        navController.navigate("trash")
+                    },
+                )
+            }
+            composable("trash") {
+                TrashRoute(onBack = { navController.popBackStack() })
+            }
             composable(
                 route = "note/{noteId}",
                 arguments = listOf(navArgument("noteId") { type = NavType.StringType }),
@@ -112,6 +137,19 @@ fun LifeOsShell(
                 NoteDetailRoute(
                     noteId = noteId,
                     onBack = { navController.popBackStack() },
+                    onNoteDeleted = { _, undoAction ->
+                        navController.popBackStack()
+                        scope.launch {
+                            val result = snackbarHostState.showSnackbar(
+                                message = "Note moved to trash",
+                                actionLabel = "Undo",
+                                duration = SnackbarDuration.Long,
+                            )
+                            if (result == SnackbarResult.ActionPerformed) {
+                                undoAction()
+                            }
+                        }
+                    },
                 )
             }
             if (BuildConfig.DEBUG) {
@@ -120,22 +158,6 @@ fun LifeOsShell(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PlaceholderScreen(
-    title: String,
-    subtitle: String,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        PlaceholderBanner(title = title, subtitle = subtitle)
     }
 }
 
@@ -158,7 +180,7 @@ fun DatabaseRecoveryScreen(
                 color = MaterialTheme.colorScheme.error,
             )
             Text(
-                text = "LifeOS could not open the local database safely. No data was deleted.",
+                text = "Memento could not open the local database safely. No data was deleted.",
                 style = MaterialTheme.typography.bodyLarge,
             )
             Text(
