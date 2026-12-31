@@ -7,8 +7,8 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done and reviewed.
 | Done | Slice | Title | Features | Checkpoint |
 |---|---|---|---|---|
 | [x] | 00 | Foundation and spikes | F00, S01, S02, S03, S04 | YES |
-| [~] | 01 | Capture, search, backup | F01, F02, F03 |  |
-| [ ] | 02 | Graph core | F04 | YES |
+| [x] | 01 | Capture, search, backup | F01, F02, F03 |  |
+| [~] | 02 | Pilot v1: Graph, Habits/Checklists, Diary, Events/Calendar, Share OCR | F04, F05, F08, F10, F12 | YES |
 | [ ] | 03 | Habits, checklists, tasks | F05, F06 |  |
 | [ ] | 04 | Context and 'What can I do now?' | F07 |  |
 | [ ] | 05 | Diary and AI context pack | F08, F09 |  |
@@ -22,3 +22,4 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done and reviewed.
 | [ ] | 13 | Worker, Vault, imports | F18, F19, F20 | YES |
 
 Notes: polish passes happen at the end of slices 3 and 6. Voice (slice 12) can move earlier if wanted. Record any reordering here with the reason.
+- 2026-12-31: Combined core daily-use features from F04, F05, F08, F10, and F12 into a Pilot v1 build on `slice-02-pilot-v1` per developer request for pilot testing.
