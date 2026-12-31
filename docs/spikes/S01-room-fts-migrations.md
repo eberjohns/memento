@@ -14,17 +14,21 @@ Does Room with the bundled SQLite driver give us fast full-text search (FTS5, or
 5. Confirm UUIDv7 generation (library or small own implementation) and a test that enforces `raw_text` immutability in a repository.
 
 ## Results (fill in)
+*Measured on 2026-12-31 on POCO M2 Pro (Android 12), Room 2.7.1, `sqlite-bundled` 2.5.1.*
+
 | Check | Result | Notes |
 |---|---|---|
-| FTS5 via Room + bundled driver | | |
-| FTS4 via Room | | |
-| Migration v1 to v2 test passes | | |
-| 10k notes search p95 | | |
-| 2-hop neighbors query p95 (20k relations) | | |
-| DB size at 10k notes | | |
+| FTS5 via Room + bundled driver | Pass (via raw SQL on `BundledSQLiteDriver`) | `CREATE VIRTUAL TABLE notes_fts5 USING fts5(note_id UNINDEXED, title, body, tokenize='unicode61')` + `AFTER INSERT` trigger via `useWriterConnection` / `useReaderConnection` |
+| FTS4 via Room | Pass (slow) | `@Fts4(contentEntity = NoteEntity::class)` works, but p95 was 1,535.21 ms |
+| Migration v1 to v2 test passes | Pass | Additive `ALTER TABLE notes ADD COLUMN priority INTEGER` + `PreMigrationBackup` preserved unicode & soft-deleted rows |
+| 10k notes search p95 | **10.52 ms** (FTS5) / 1,535.21 ms (FTS4) | 30 prefix + phrase queries; FTS5 max 11.25 ms (budget: < 200 ms) |
+| 2-hop neighbors query p95 (20k relations) | **12.07 ms** | 30 recursive CTE queries; max 13.14 ms (budget: < 100 ms) |
+| DB size at 10k notes | **17.32 MB** | Includes 10k notes + 20k relations + FTS4 + FTS5 tables |
 
 ## Decision rule
 Pass if some FTS option gives p95 search under 200 ms at 10,000 notes and the 2-hop query is under 100 ms. Prefer FTS5 if both work equally. If neither works through Room, record the raw-SQL route that does and write an ADR.
+
+**Decision (2026-12-31):** **PASS — use FTS5 via raw SQL + triggers on `BundledSQLiteDriver`** (`10.52 ms` p95 vs `1,535.21 ms` p95 for `@Fts4`). ADR-0003 is confirmed.
 
 ## Output
 Verified library set and versions for `DEPENDENCIES.md`; reusable migration-test setup copied into `:data` in F00.

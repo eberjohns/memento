@@ -47,3 +47,14 @@ Evidence:
 - `.\gradlew.bat connectedAndroidTest`: `Starting 2 tests on POCO M2 Pro - 12`, `Finished 2 tests on POCO M2 Pro - 12`, `BUILD SUCCESSFUL in 21s`
 Next:
 - Run spikes `S01-room-fts-migrations.md`, `S02-share-and-poster-ocr.md`, `S03-reminders-on-miui.md`, `S04-design-tokens.md`
+
+## 2026-12-31 16:37  Slice 00  Spike S01 complete on POCO M2 Pro
+Done:
+- Built standalone `spikes/S01/` project and ran `S01BenchmarkTest` on `POCO M2 Pro - 12`
+Evidence:
+- `.\gradlew.bat connectedAndroidTest`: 3/3 tests passed (`BUILD SUCCESSFUL in 1m 36s`)
+- `S01_BENCHMARK`: Insert 10k notes + 20k relations: `3455.6 ms`; FTS4 p95: `1535.21 ms`; FTS5 p95: `10.52 ms`; 2-hop neighbors p95: `12.07 ms`; DB size: `17.32 MB`
+Decisions:
+- Use FTS5 via raw SQL + triggers on `BundledSQLiteDriver` (confirms ADR-0003; well within < 200 ms search and < 100 ms 2-hop budgets)
+Next:
+- Build `spikes/S02/` (Share intake + ML Kit poster OCR)
