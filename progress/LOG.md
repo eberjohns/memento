@@ -38,3 +38,12 @@ Decisions:
 - Pinned Room 2.7.1 + SQLite Bundled 2.5.1 + kotlinx-serialization-json 1.7.3 (Room 2.8.5 hit a KSP `FieldBundle$$serializer` `AbstractMethodError` with Kotlin 2.1.20)
 Next:
 - Developer to install & run on POCO phone (`.\gradlew.bat installDebug` and `.\gradlew.bat connectedAndroidTest`), then start spikes (`docs/spikes/S01`..`S04`)
+
+## 2026-12-31 16:30  Slice 00  F00 On-device verification on POCO M2 Pro
+Done:
+- Fixed `DatabaseAndMigrationTest` for Room 2.7.1 `MigrationTestHelper` with `BundledSQLiteDriver()` and `kotlinx-coroutines-test`
+Evidence:
+- `.\gradlew.bat installDebug`: installed on `POCO M2 Pro - 12`; Home and Notes screens verified by developer
+- `.\gradlew.bat connectedAndroidTest`: `Starting 2 tests on POCO M2 Pro - 12`, `Finished 2 tests on POCO M2 Pro - 12`, `BUILD SUCCESSFUL in 21s`
+Next:
+- Run spikes `S01-room-fts-migrations.md`, `S02-share-and-poster-ocr.md`, `S03-reminders-on-miui.md`, `S04-design-tokens.md`
