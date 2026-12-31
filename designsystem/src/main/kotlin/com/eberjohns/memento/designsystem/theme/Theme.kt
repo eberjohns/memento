@@ -12,145 +12,104 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-private val MementoTypography = Typography(
+// Apple iOS HIG Typography Scale
+private val AppleTypography = Typography(
+    displaySmall = TextStyle(
+        fontWeight = FontWeight.Bold,
+        fontSize = 34.sp,
+        lineHeight = 41.sp,
+        letterSpacing = (-0.4).sp,
+    ),
     titleLarge = TextStyle(
         fontWeight = FontWeight.SemiBold,
-        fontSize = 21.sp,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.3).sp,
+        fontSize = 20.sp,
+        lineHeight = 25.sp,
+        letterSpacing = (-0.2).sp,
     ),
     titleMedium = TextStyle(
         fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
+        fontSize = 17.sp,
         lineHeight = 22.sp,
-        letterSpacing = (-0.1).sp,
+        letterSpacing = (-0.2).sp,
     ),
     titleSmall = TextStyle(
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 15.sp,
         lineHeight = 20.sp,
     ),
     bodyLarge = TextStyle(
         fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
+        fontSize = 17.sp,
+        lineHeight = 22.sp,
     ),
     bodyMedium = TextStyle(
         fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 21.sp,
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
     ),
     bodySmall = TextStyle(
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 17.sp,
-    ),
-    labelLarge = TextStyle(
-        fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
         lineHeight = 18.sp,
     ),
+    labelLarge = TextStyle(
+        fontWeight = FontWeight.Medium,
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
+    ),
     labelSmall = TextStyle(
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 15.sp,
-        letterSpacing = 0.5.sp,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.2.sp,
     ),
 )
 
-private fun lightSchemeFor(seed: ThemeSeed): ColorScheme = when (seed) {
-    ThemeSeed.Sage -> lightColorScheme(
-        primary = Color(0xFF1B6B5A),
+private fun lightSchemeFor(seed: ThemeSeed): ColorScheme {
+    val accent = when (seed) {
+        ThemeSeed.Sage -> Color(0xFF007AFF)
+        ThemeSeed.Indigo -> Color(0xFF5856D6)
+        ThemeSeed.Terracotta -> Color(0xFFD99B00)
+    }
+    return lightColorScheme(
+        primary = accent,
         onPrimary = Color(0xFFFFFFFF),
-        primaryContainer = Color(0xFFE3F2EE),
-        onPrimaryContainer = Color(0xFF0C3B30),
-        secondary = Color(0xFF4B635B),
+        primaryContainer = accent.copy(alpha = 0.12f),
+        onPrimaryContainer = accent,
+        secondary = Color(0xFF5856D6),
         onSecondary = Color(0xFFFFFFFF),
-        background = Color(0xFFF9FAF9),
-        onBackground = Color(0xFF161A18),
-        surface = Color(0xFFFFFFFF),
-        onSurface = Color(0xFF161A18),
-        surfaceVariant = Color(0xFFF1F4F2),
-        onSurfaceVariant = Color(0xFF5D6762),
-        outlineVariant = Color(0xFFE2E7E4),
-    )
-    ThemeSeed.Indigo -> lightColorScheme(
-        primary = Color(0xFF3B5BDB),
-        onPrimary = Color(0xFFFFFFFF),
-        primaryContainer = Color(0xFFE8ECFF),
-        onPrimaryContainer = Color(0xFF0D1B6E),
-        secondary = Color(0xFF565E7D),
-        onSecondary = Color(0xFFFFFFFF),
-        background = Color(0xFFFAFAFC),
-        onBackground = Color(0xFF1A1B21),
-        surface = Color(0xFFFFFFFF),
-        onSurface = Color(0xFF1A1B21),
-        surfaceVariant = Color(0xFFF0F1F7),
-        onSurfaceVariant = Color(0xFF5E6275),
-        outlineVariant = Color(0xFFE2E4EE),
-    )
-    ThemeSeed.Terracotta -> lightColorScheme(
-        primary = Color(0xFFB4532A),
-        onPrimary = Color(0xFFFFFFFF),
-        primaryContainer = Color(0xFFFFEDE6),
-        onPrimaryContainer = Color(0xFF3A1000),
-        secondary = Color(0xFF76574C),
-        onSecondary = Color(0xFFFFFFFF),
-        background = Color(0xFFFCF9F7),
-        onBackground = Color(0xFF201A18),
-        surface = Color(0xFFFFFFFF),
-        onSurface = Color(0xFF201A18),
-        surfaceVariant = Color(0xFFF6EFEA),
-        onSurfaceVariant = Color(0xFF6F5E57),
-        outlineVariant = Color(0xFFEBE0DA),
+        background = Color(0xFFF2F2F7), // systemGroupedBackground
+        onBackground = Color(0xFF000000),
+        surface = Color(0xFFFFFFFF), // secondarySystemGroupedBackground
+        onSurface = Color(0xFF000000),
+        surfaceVariant = Color(0xFFE5E5EA), // tertiarySystemFill
+        onSurfaceVariant = Color(0xFF6C6C70), // secondaryLabel
+        outlineVariant = Color(0xFFC6C6C8), // separator
+        error = Color(0xFFFF3B30),
     )
 }
 
-private fun darkSchemeFor(seed: ThemeSeed): ColorScheme = when (seed) {
-    ThemeSeed.Sage -> darkColorScheme(
-        primary = Color(0xFF7AD3BC),
-        onPrimary = Color(0xFF00382D),
-        primaryContainer = Color(0xFF163B32),
-        onPrimaryContainer = Color(0xFFCBEFE5),
-        secondary = Color(0xFFA7C1B7),
-        onSecondary = Color(0xFF1D352E),
-        background = Color(0xFF0E1110),
-        onBackground = Color(0xFFE6EAE8),
-        surface = Color(0xFF151918),
-        onSurface = Color(0xFFE6EAE8),
-        surfaceVariant = Color(0xFF1D2321),
-        onSurfaceVariant = Color(0xFF96A39E),
-        outlineVariant = Color(0xFF28302D),
-    )
-    ThemeSeed.Indigo -> darkColorScheme(
-        primary = Color(0xFFB6C4FF),
-        onPrimary = Color(0xFF112978),
-        primaryContainer = Color(0xFF253EA0),
-        onPrimaryContainer = Color(0xFFDCE1FF),
-        secondary = Color(0xFFBFC5E8),
-        onSecondary = Color(0xFF29304C),
-        background = Color(0xFF101116),
-        onBackground = Color(0xFFE3E2E9),
-        surface = Color(0xFF171920),
-        onSurface = Color(0xFFE3E2E9),
-        surfaceVariant = Color(0xFF20232E),
-        onSurfaceVariant = Color(0xFF9DA2B8),
-        outlineVariant = Color(0xFF2C303F),
-    )
-    ThemeSeed.Terracotta -> darkColorScheme(
-        primary = Color(0xFFFFB59D),
-        onPrimary = Color(0xFF5F2107),
-        primaryContainer = Color(0xFF883919),
-        onPrimaryContainer = Color(0xFFFFDBD0),
-        secondary = Color(0xFFE7BDB0),
-        onSecondary = Color(0xFF442A21),
-        background = Color(0xFF14100E),
-        onBackground = Color(0xFFEDE0DC),
-        surface = Color(0xFF1C1715),
-        onSurface = Color(0xFFEDE0DC),
-        surfaceVariant = Color(0xFF27201D),
-        onSurfaceVariant = Color(0xFFB5A29B),
-        outlineVariant = Color(0xFF362D29),
+private fun darkSchemeFor(seed: ThemeSeed): ColorScheme {
+    val accent = when (seed) {
+        ThemeSeed.Sage -> Color(0xFF0A84FF)
+        ThemeSeed.Indigo -> Color(0xFF5E5CE6)
+        ThemeSeed.Terracotta -> Color(0xFFFFD60A)
+    }
+    return darkColorScheme(
+        primary = accent,
+        onPrimary = Color(0xFFFFFFFF),
+        primaryContainer = accent.copy(alpha = 0.20f),
+        onPrimaryContainer = accent,
+        secondary = Color(0xFF5E5CE6),
+        onSecondary = Color(0xFFFFFFFF),
+        background = Color(0xFF000000), // true black systemGroupedBackground
+        onBackground = Color(0xFFFFFFFF),
+        surface = Color(0xFF1C1C1E), // secondarySystemGroupedBackground
+        onSurface = Color(0xFFFFFFFF),
+        surfaceVariant = Color(0xFF2C2C2E), // tertiarySystemBackground
+        onSurfaceVariant = Color(0xFF8E8E93), // secondaryLabel
+        outlineVariant = Color(0xFF38383A), // separator
+        error = Color(0xFFFF453A),
     )
 }
 
@@ -162,7 +121,7 @@ fun LifeOsTheme(
 ) {
     MaterialTheme(
         colorScheme = if (darkTheme) darkSchemeFor(seed) else lightSchemeFor(seed),
-        typography = MementoTypography,
+        typography = AppleTypography,
         shapes = LifeOsShapes,
         content = content,
     )

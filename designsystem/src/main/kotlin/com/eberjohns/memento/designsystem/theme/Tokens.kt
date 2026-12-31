@@ -16,20 +16,24 @@ object LifeOsSpacing {
 }
 
 val LifeOsShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(18.dp),
 )
 
-object LifeOsStatusColors {
-    val successLight = Color(0xFF1E7A4C)
-    val successDark = Color(0xFF6DD59C)
-    val warningLight = Color(0xFFB26A00)
-    val warningDark = Color(0xFFFFB74D)
+object AppleColors {
+    val systemBlueLight = Color(0xFF007AFF)
+    val systemBlueDark = Color(0xFF0A84FF)
+    val systemRedLight = Color(0xFFFF3B30)
+    val systemRedDark = Color(0xFFFF453A)
+    val systemGreenLight = Color(0xFF34C759)
+    val systemGreenDark = Color(0xFF30D158)
+    val systemOrangeLight = Color(0xFFFF9500)
+    val systemOrangeDark = Color(0xFFFF9F0A)
 }
 
 enum class ThemeSeed(val label: String) {
-    Sage("Sage"),
+    Sage("iOS Blue"),
     Indigo("Indigo"),
-    Terracotta("Terracotta"),
+    Terracotta("Notes Gold"),
 }

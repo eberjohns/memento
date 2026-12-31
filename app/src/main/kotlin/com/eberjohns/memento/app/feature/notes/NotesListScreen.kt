@@ -1,6 +1,5 @@
 package com.eberjohns.memento.app.feature.notes
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,35 +11,41 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eberjohns.memento.core.model.CaptureMethod
 import com.eberjohns.memento.core.model.Note
 import com.eberjohns.memento.core.model.NoteDetails
 import com.eberjohns.memento.core.model.NoteType
-import com.eberjohns.memento.designsystem.theme.LifeOsSpacing
+import com.eberjohns.memento.designsystem.component.AppleInsetDivider
+import com.eberjohns.memento.designsystem.component.AppleLargeTitleHeader
+import com.eberjohns.memento.designsystem.component.MementoCard
 import com.eberjohns.memento.designsystem.theme.LifeOsTheme
 import org.koin.androidx.compose.koinViewModel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun NotesListRoute(
     onNoteClick: (String) -> Unit,
+    onSearchClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: NotesListViewModel = koinViewModel(),
 ) {
@@ -48,6 +53,7 @@ fun NotesListRoute(
     NotesListScreen(
         state = state,
         onNoteClick = onNoteClick,
+        onSearchClick = onSearchClick,
         onTogglePin = viewModel::onTogglePin,
         modifier = modifier,
     )
@@ -59,80 +65,92 @@ fun NotesListScreen(
     onNoteClick: (String) -> Unit,
     onTogglePin: (Note) -> Unit,
     modifier: Modifier = Modifier,
+    onSearchClick: () -> Unit = {},
 ) {
-    when {
-        state.isLoading -> {
-            Column(
-                modifier = modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                CircularProgressIndicator()
+    val timeFmt = remember { SimpleDateFormat("MMM d", Locale.US) }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "large_title") {
+            AppleLargeTitleHeader(title = "Notes") {
+                IconButton(onClick = onSearchClick) {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "Search notes",
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         }
-        state.notes.isEmpty() -> {
-            Column(
-                modifier = modifier
-                    .fillMaxSize()
-                    .padding(LifeOsSpacing.md),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = "No notes yet. Capture one from Home.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        else -> {
-            LazyColumn(
-                modifier = modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = LifeOsSpacing.md),
-                verticalArrangement = Arrangement.spacedBy(LifeOsSpacing.sm),
-            ) {
-                items(state.notes, key = { it.id }) { note ->
-                    Surface(
+
+        when {
+            state.isLoading -> {
+                item(key = "loading") {
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onNoteClick(note.id) },
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = LifeOsSpacing.md, top = LifeOsSpacing.sm, bottom = LifeOsSpacing.sm, end = LifeOsSpacing.xs),
-                            verticalAlignment = Alignment.Top,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                if (!note.title.isNullOrBlank()) {
+                        CircularProgressIndicator()
+                    }
+                }
+            }
+            state.notes.isEmpty() -> {
+                item(key = "empty") {
+                    MementoCard {
+                        Text(
+                            text = "No notes yet. Capture one from Home.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            else -> {
+                item(key = "notes_group") {
+                    MementoCard(contentPadding = false) {
+                        state.notes.forEachIndexed { index, note ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onNoteClick(note.id) }
+                                    .padding(start = 16.dp, top = 11.dp, bottom = 11.dp, end = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = note.title!!,
+                                        text = note.title?.takeIf { it.isNotBlank() } ?: note.body.lines().firstOrNull().orEmpty(),
                                         style = MaterialTheme.typography.titleMedium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                    Spacer(modifier = Modifier.height(LifeOsSpacing.xxs))
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "${timeFmt.format(Date(note.occurredAt))}  ${note.body.replace("\n", " ")}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
-                                Text(
-                                    text = note.body,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 4,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                IconButton(onClick = { onTogglePin(note) }) {
+                                    Icon(
+                                        imageVector = if (note.pinned) Icons.Filled.Star else Icons.Outlined.Star,
+                                        contentDescription = if (note.pinned) "Unpin note" else "Pin note",
+                                        tint = if (note.pinned) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                        },
+                                    )
+                                }
                             }
-                            IconButton(onClick = { onTogglePin(note) }) {
-                                Icon(
-                                    imageVector = if (note.pinned) Icons.Filled.Star else Icons.Outlined.Star,
-                                    contentDescription = if (note.pinned) "Unpin note" else "Pin note",
-                                    tint = if (note.pinned) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
+                            if (index < state.notes.lastIndex) {
+                                AppleInsetDivider()
                             }
                         }
                     }
