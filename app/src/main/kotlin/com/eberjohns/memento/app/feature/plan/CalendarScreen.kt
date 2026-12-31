@@ -52,6 +52,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,12 +64,15 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eberjohns.memento.core.model.Event
 import com.eberjohns.memento.core.model.Proposal
 import com.eberjohns.memento.designsystem.component.AppleInsetDivider
 import com.eberjohns.memento.designsystem.component.AppleLargeTitleHeader
+import com.eberjohns.memento.designsystem.component.AppleSegmentedControl
 import com.eberjohns.memento.designsystem.component.MementoCard
 import com.eberjohns.memento.designsystem.component.MementoSectionLabel
 import com.eberjohns.memento.designsystem.theme.AppleColors
@@ -135,6 +139,8 @@ fun CalendarScreen(
     val appleGreen = if (isDark) AppleColors.systemGreenDark else AppleColors.systemGreenLight
     val appleOrange = Color(0xFFFF9500)
 
+    var viewMode by remember { mutableIntStateOf(0) } // 0 = Month, 1 = Week, 2 = Agenda
+    var expandGlance by remember { mutableStateOf(false) }
     var showAllUpcoming by remember { mutableStateOf(false) }
     var showNewEventDialog by remember { mutableStateOf(false) }
     var selectedEventForAction by remember { mutableStateOf<Event?>(null) }
@@ -142,10 +148,26 @@ fun CalendarScreen(
     val query = state.eventSearchQuery.trim()
     val hasActiveFilter = query.isNotBlank() || state.selectedCategory != "all"
 
+    val eventsByDate = remember(state.events) {
+        state.events.groupBy { dateFmt.format(Date(it.startAt)) }
+    }
+    val weekDates = remember(state.selectedCalendarDate) {
+        val base = Calendar.getInstance().apply {
+            runCatching { dateFmt.parse(state.selectedCalendarDate)?.let { time = it } }
+            set(Calendar.DAY_OF_WEEK, Calendar.SUNDAY)
+        }
+        (0..6).map { offset ->
+            (base.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, offset) }
+                .let { dateFmt.format(it.time) }
+        }.toSet()
+    }
+
     val filteredEvents = remember(
         state.events,
         state.selectedCalendarDate,
         showAllUpcoming,
+        viewMode,
+        weekDates,
         query,
         state.selectedCategory,
     ) {
@@ -156,15 +178,17 @@ fun CalendarScreen(
                 ev.title.contains(query, ignoreCase = true) ||
                 (ev.location?.contains(query, ignoreCase = true) == true) ||
                 ev.category.contains(query, ignoreCase = true)
-            val matchesDay = showAllUpcoming || hasActiveFilter ||
-                dateFmt.format(Date(ev.startAt)) == state.selectedCalendarDate
-            matchesCat && matchesQuery && matchesDay
+            val evDate = dateFmt.format(Date(ev.startAt))
+            val matchesWindow = when {
+                hasActiveFilter || showAllUpcoming || viewMode == 2 -> true
+                viewMode == 1 -> evDate in weekDates
+                else -> evDate == state.selectedCalendarDate
+            }
+            matchesCat && matchesQuery && matchesWindow
         }
     }
 
-    val eventDates = remember(state.events) {
-        state.events.map { dateFmt.format(Date(it.startAt)) }.toSet()
-    }
+    val eventDates = remember(eventsByDate) { eventsByDate.keys }
 
     val monthCal = remember(state.displayedYear, state.displayedMonth) {
         Calendar.getInstance().apply {
@@ -244,108 +268,195 @@ fun CalendarScreen(
             }
         }
 
-        // Apple Calendar Month Grid
-        item(key = "month_grid") {
-            MementoCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = monthHeaderFmt.format(monthCal.time),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = onPreviousMonth) { Text("‹") }
-                        TextButton(onClick = onJumpToToday) { Text("Today") }
-                        TextButton(onClick = onNextMonth) { Text("›") }
+        item(key = "view_mode_tabs") {
+            AppleSegmentedControl(
+                options = listOf("Month", "Week", "Agenda"),
+                selectedIndex = viewMode,
+                onSelect = { viewMode = it },
+            )
+        }
+
+        // Apple / Mi Calendar Month or Week Grid
+        if (viewMode == 0) {
+            item(key = "month_grid") {
+                MementoCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = monthHeaderFmt.format(monthCal.time),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { expandGlance = !expandGlance }) {
+                                Text(if (expandGlance) "Compact" else "Glance")
+                            }
+                            TextButton(onClick = onPreviousMonth) { Text("‹") }
+                            TextButton(onClick = onJumpToToday) { Text("Today") }
+                            TextButton(onClick = onNextMonth) { Text("›") }
+                        }
                     }
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    listOf("S", "M", "T", "W", "T", "F", "S").forEach { dayName ->
-                        Box(
-                            modifier = Modifier.weight(1f),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = dayName,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        listOf("S", "M", "T", "W", "T", "F", "S").forEach { dayName ->
+                            Box(
+                                modifier = Modifier.weight(1f),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = dayName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    val firstDayOfWeek = monthCal.get(Calendar.DAY_OF_WEEK) - 1
+                    val daysInMonth = monthCal.getActualMaximum(Calendar.DAY_OF_MONTH)
+                    val totalCells = ((firstDayOfWeek + daysInMonth + 6) / 7) * 7
+
+                    for (weekStart in 0 until totalCells step 7) {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            for (offset in 0 until 7) {
+                                val cellIndex = weekStart + offset
+                                val dayNum = cellIndex - firstDayOfWeek + 1
+                                if (dayNum in 1..daysInMonth) {
+                                    val cellCal = (monthCal.clone() as Calendar).apply {
+                                        set(Calendar.DAY_OF_MONTH, dayNum)
+                                    }
+                                    val cellDateStr = dateFmt.format(cellCal.time)
+                                    val isToday = cellDateStr == state.todayDate
+                                    val isSelected = cellDateStr == state.selectedCalendarDate
+                                    val dayEvents = eventsByDate[cellDateStr].orEmpty()
+                                    val hasEvents = dayEvents.isNotEmpty()
+
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .then(
+                                                if (expandGlance) Modifier.heightIn(min = 66.dp)
+                                                else Modifier.aspectRatio(1f)
+                                            )
+                                            .padding(2.dp)
+                                            .clip(if (expandGlance) RoundedCornerShape(8.dp) else CircleShape)
+                                            .clickable {
+                                                showAllUpcoming = false
+                                                onSelectDate(cellDateStr)
+                                            },
+                                        shape = if (expandGlance) RoundedCornerShape(8.dp) else CircleShape,
+                                        color = when {
+                                            isToday -> appleRed
+                                            isSelected -> MaterialTheme.colorScheme.primaryContainer
+                                            else -> Color.Transparent
+                                        },
+                                        border = if (isSelected && !isToday) {
+                                            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                                        } else null,
+                                    ) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = if (expandGlance) Arrangement.Top else Arrangement.Center,
+                                            modifier = Modifier.padding(vertical = if (expandGlance) 4.dp else 0.dp, horizontal = 2.dp),
+                                        ) {
+                                            Text(
+                                                text = dayNum.toString(),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = if (isToday || isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                                color = when {
+                                                    isToday -> Color.White
+                                                    isSelected -> MaterialTheme.colorScheme.primary
+                                                    else -> MaterialTheme.colorScheme.onSurface
+                                                },
+                                            )
+                                            if (expandGlance && hasEvents) {
+                                                dayEvents.take(2).forEach { ev ->
+                                                    Text(
+                                                        text = ev.title,
+                                                        fontSize = 9.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        color = if (isToday) Color.White else MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(top = 1.dp)
+                                                            .background(
+                                                                color = if (isToday) Color.White.copy(alpha = 0.2f)
+                                                                else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                                                shape = RoundedCornerShape(3.dp),
+                                                            )
+                                                            .padding(horizontal = 2.dp),
+                                                    )
+                                                }
+                                            } else if (hasEvents) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(4.dp)
+                                                        .clip(CircleShape)
+                                                        .background(
+                                                            if (isToday) Color.White
+                                                            else MaterialTheme.colorScheme.onSurfaceVariant
+                                                        ),
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    Spacer(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .then(if (expandGlance) Modifier.height(66.dp) else Modifier.aspectRatio(1f))
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(4.dp))
-
-                val firstDayOfWeek = monthCal.get(Calendar.DAY_OF_WEEK) - 1
-                val daysInMonth = monthCal.getActualMaximum(Calendar.DAY_OF_MONTH)
-                val totalCells = ((firstDayOfWeek + daysInMonth + 6) / 7) * 7
-
-                for (weekStart in 0 until totalCells step 7) {
+            }
+        } else if (viewMode == 1) {
+            item(key = "week_strip") {
+                MementoCard {
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        for (offset in 0 until 7) {
-                            val cellIndex = weekStart + offset
-                            val dayNum = cellIndex - firstDayOfWeek + 1
-                            if (dayNum in 1..daysInMonth) {
-                                val cellCal = (monthCal.clone() as Calendar).apply {
-                                    set(Calendar.DAY_OF_MONTH, dayNum)
-                                }
-                                val cellDateStr = dateFmt.format(cellCal.time)
-                                val isToday = cellDateStr == state.todayDate
-                                val isSelected = cellDateStr == state.selectedCalendarDate
-                                val hasEvents = cellDateStr in eventDates
-
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .aspectRatio(1f)
-                                        .padding(2.dp)
-                                        .clip(CircleShape)
-                                        .clickable {
-                                            showAllUpcoming = false
-                                            onSelectDate(cellDateStr)
-                                        },
-                                    shape = CircleShape,
-                                    color = when {
-                                        isToday -> appleRed
-                                        isSelected -> MaterialTheme.colorScheme.primaryContainer
-                                        else -> Color.Transparent
-                                    },
-                                    border = if (isSelected && !isToday) {
-                                        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-                                    } else null,
+                        weekDates.sorted().forEach { dStr ->
+                            val dayNum = dStr.takeLast(2).toIntOrNull()?.toString() ?: dStr
+                            val isToday = dStr == state.todayDate
+                            val isSelected = dStr == state.selectedCalendarDate
+                            val hasEvents = dStr in eventDates
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .aspectRatio(1f)
+                                    .padding(2.dp)
+                                    .clip(CircleShape)
+                                    .clickable { onSelectDate(dStr) },
+                                shape = CircleShape,
+                                color = when {
+                                    isToday -> appleRed
+                                    isSelected -> MaterialTheme.colorScheme.primaryContainer
+                                    else -> Color.Transparent
+                                },
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
                                 ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center,
-                                    ) {
-                                        Text(
-                                            text = dayNum.toString(),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (isToday || isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                            color = when {
-                                                isToday -> Color.White
-                                                isSelected -> MaterialTheme.colorScheme.primary
-                                                else -> MaterialTheme.colorScheme.onSurface
-                                            },
+                                    Text(
+                                        text = dayNum,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (isToday) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    if (hasEvents) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(4.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isToday) Color.White else MaterialTheme.colorScheme.primary),
                                         )
-                                        if (hasEvents) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(4.dp)
-                                                    .clip(CircleShape)
-                                                    .background(
-                                                        if (isToday) Color.White
-                                                        else MaterialTheme.colorScheme.onSurfaceVariant
-                                                    ),
-                                            )
-                                        }
                                     }
                                 }
-                            } else {
-                                Spacer(modifier = Modifier.weight(1f).aspectRatio(1f))
                             }
                         }
                     }

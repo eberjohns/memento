@@ -38,10 +38,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.eberjohns.memento.app.ui.applyMarkdownAutoFormat
 import com.eberjohns.memento.core.model.CaptureMethod
 import com.eberjohns.memento.core.model.Note
 import com.eberjohns.memento.core.model.NoteDetails
@@ -152,9 +155,21 @@ fun HomeScreen(
                         )
                         AppleInsetDivider()
                     }
+                    var bodyField by remember {
+                        mutableStateOf(TextFieldValue(state.draftBody, TextRange(state.draftBody.length)))
+                    }
+                    LaunchedEffect(state.draftBody) {
+                        if (bodyField.text != state.draftBody) {
+                            bodyField = TextFieldValue(state.draftBody, TextRange(state.draftBody.length))
+                        }
+                    }
                     TextField(
-                        value = state.draftBody,
-                        onValueChange = onDraftBodyChange,
+                        value = bodyField,
+                        onValueChange = { incoming ->
+                            val formatted = applyMarkdownAutoFormat(bodyField, incoming)
+                            bodyField = formatted
+                            onDraftBodyChange(formatted.text)
+                        },
                         placeholder = {
                             Text(
                                 "New note...",

@@ -90,6 +90,24 @@ interface PlanDao {
 
     @Query(
         """
+        UPDATE checklist_items
+        SET text = :text, updated_at = :updatedAt, device_id = :deviceId, rev = rev + 1
+        WHERE id = :id
+        """
+    )
+    suspend fun updateChecklistItemText(id: String, text: String, updatedAt: Long, deviceId: String)
+
+    @Query(
+        """
+        UPDATE checklist_items
+        SET deleted_at = :deletedAt, updated_at = :updatedAt, device_id = :deviceId, rev = rev + 1
+        WHERE id = :id
+        """
+    )
+    suspend fun softDeleteChecklistItem(id: String, deletedAt: Long, updatedAt: Long, deviceId: String)
+
+    @Query(
+        """
         SELECT * FROM completions
         WHERE deleted_at IS NULL AND voided_at IS NULL AND occurrence_date = :localDate
         ORDER BY completed_at DESC

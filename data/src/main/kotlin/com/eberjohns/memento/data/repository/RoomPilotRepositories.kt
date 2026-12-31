@@ -207,6 +207,57 @@ class RoomPlanRepository(
         return entity.toDomain()
     }
 
+    override suspend fun updateChecklistItemText(itemId: String, text: String) {
+        val now = clock.nowEpochMs()
+        dao.updateChecklistItemText(
+            id = itemId,
+            text = text.trim(),
+            updatedAt = now,
+            deviceId = deviceIdProvider.getOrCreateDeviceId(),
+        )
+    }
+
+    override suspend fun softDeleteChecklistItem(itemId: String) {
+        val now = clock.nowEpochMs()
+        dao.softDeleteChecklistItem(
+            id = itemId,
+            deletedAt = now,
+            updatedAt = now,
+            deviceId = deviceIdProvider.getOrCreateDeviceId(),
+        )
+    }
+
+    override suspend fun recordTimedCompletion(
+        subjectType: String,
+        subjectId: String,
+        localDate: String,
+        minutes: Int,
+        note: String?,
+    ) {
+        val now = clock.nowEpochMs()
+        val deviceId = deviceIdProvider.getOrCreateDeviceId()
+        dao.insertCompletion(
+            CompletionEntity(
+                id = idGenerator.newId(),
+                createdAt = now,
+                updatedAt = now,
+                deletedAt = null,
+                deviceId = deviceId,
+                rev = 1L,
+                syncedRev = null,
+                serverSeq = null,
+                subjectType = subjectType,
+                subjectId = subjectId,
+                occurrenceDate = localDate,
+                completedAt = now,
+                minutes = minutes,
+                progressPct = 100,
+                note = note,
+                voidedAt = null,
+            )
+        )
+    }
+
     override suspend fun toggleChecklistItem(itemId: String, localDate: String) {
         val now = clock.nowEpochMs()
         val deviceId = deviceIdProvider.getOrCreateDeviceId()

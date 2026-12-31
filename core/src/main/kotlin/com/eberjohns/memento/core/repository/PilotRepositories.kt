@@ -37,7 +37,16 @@ interface PlanRepository {
     suspend fun toggleHabitForDate(habitId: String, localDate: String, minutes: Int? = null)
     suspend fun createChecklist(title: String, kind: String = "daily"): Checklist
     suspend fun addChecklistItem(checklistId: String, text: String): ChecklistItem
+    suspend fun updateChecklistItemText(itemId: String, text: String)
+    suspend fun softDeleteChecklistItem(itemId: String)
     suspend fun toggleChecklistItem(itemId: String, localDate: String)
+    suspend fun recordTimedCompletion(
+        subjectType: String,
+        subjectId: String,
+        localDate: String,
+        minutes: Int,
+        note: String? = null,
+    )
 }
 
 interface DiaryRepository {

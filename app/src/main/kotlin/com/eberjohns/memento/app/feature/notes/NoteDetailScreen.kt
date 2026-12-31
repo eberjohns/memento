@@ -31,18 +31,27 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.eberjohns.memento.app.ui.MementoMarkdownText
+import com.eberjohns.memento.app.ui.applyMarkdownAutoFormat
+import com.eberjohns.memento.app.ui.toggleMarkdownCheckboxAtLine
 import com.eberjohns.memento.core.model.CaptureMethod
 import com.eberjohns.memento.core.model.Note
 import com.eberjohns.memento.core.model.NoteDetails
 import com.eberjohns.memento.core.model.NoteType
+import com.eberjohns.memento.designsystem.component.AppleSegmentedControl
+import com.eberjohns.memento.designsystem.component.MementoCard
 import com.eberjohns.memento.designsystem.theme.LifeOsSpacing
 import com.eberjohns.memento.designsystem.theme.LifeOsTheme
 import org.koin.androidx.compose.koinViewModel
@@ -157,6 +166,16 @@ fun NoteDetailScreen(
                 }
             }
             else -> {
+                var modeTab by remember { mutableIntStateOf(0) } // 0 = Edit, 1 = Preview
+                var bodyField by remember(state.note.id) {
+                    mutableStateOf(TextFieldValue(state.body, TextRange(state.body.length)))
+                }
+                LaunchedEffect(state.note.id, state.body) {
+                    if (bodyField.text.isEmpty() && state.body.isNotEmpty()) {
+                        bodyField = TextFieldValue(state.body, TextRange(state.body.length))
+                    }
+                }
+
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -165,6 +184,11 @@ fun NoteDetailScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(LifeOsSpacing.sm),
                 ) {
+                    AppleSegmentedControl(
+                        options = listOf("Edit", "Preview"),
+                        selectedIndex = modeTab,
+                        onSelect = { modeTab = it },
+                    )
                     OutlinedTextField(
                         value = state.title,
                         onValueChange = onTitleChange,
@@ -172,13 +196,47 @@ fun NoteDetailScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
-                        value = state.body,
-                        onValueChange = onBodyChange,
-                        label = { Text("Note") },
-                        minLines = 8,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    if (modeTab == 0) {
+                        OutlinedTextField(
+                            value = bodyField,
+                            onValueChange = { incoming ->
+                                val formatted = applyMarkdownAutoFormat(bodyField, incoming)
+                                bodyField = formatted
+                                onBodyChange(formatted.text)
+                            },
+                            label = { Text("Note (Markdown supported)") },
+                            minLines = 8,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs)) {
+                            TextButton(onClick = {
+                                val cur = bodyField.text
+                                val prefix = if (cur.isEmpty() || cur.endsWith("\n")) "" else "\n"
+                                val next = "$cur$prefix- [ ] "
+                                bodyField = TextFieldValue(next, TextRange(next.length))
+                                onBodyChange(next)
+                            }) { Text("+ Checklist") }
+                            TextButton(onClick = {
+                                val cur = bodyField.text
+                                val prefix = if (cur.isEmpty() || cur.endsWith("\n")) "" else "\n"
+                                val next = "$cur$prefix## "
+                                bodyField = TextFieldValue(next, TextRange(next.length))
+                                onBodyChange(next)
+                            }) { Text("+ Heading") }
+                        }
+                    } else {
+                        MementoCard {
+                            MementoMarkdownText(
+                                text = bodyField.text.ifBlank { "_Empty note_" },
+                                onToggleCheckboxLine = { lineIdx ->
+                                    val toggled = toggleMarkdownCheckboxAtLine(bodyField.text, lineIdx)
+                                    bodyField = TextFieldValue(toggled, TextRange(toggled.length))
+                                    onBodyChange(toggled)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                     var newTagText by remember { mutableStateOf("") }
                     if (state.tags.isNotEmpty()) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs)) {

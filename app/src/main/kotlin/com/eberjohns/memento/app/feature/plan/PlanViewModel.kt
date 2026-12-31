@@ -177,6 +177,19 @@ class PlanViewModel(
         }
     }
 
+    fun onUpdateChecklistItemText(itemId: String, text: String) {
+        if (text.isBlank()) return
+        viewModelScope.launch {
+            planRepository.updateChecklistItemText(itemId, text)
+        }
+    }
+
+    fun onDeleteChecklistItem(itemId: String) {
+        viewModelScope.launch {
+            planRepository.softDeleteChecklistItem(itemId)
+        }
+    }
+
     fun onToggleChecklistItem(itemId: String) {
         viewModelScope.launch {
             planRepository.toggleChecklistItem(itemId, todayDate)

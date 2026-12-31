@@ -22,7 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +76,7 @@ fun NotesListScreen(
 ) {
     val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.US) }
     val dateGroupFmt = remember { SimpleDateFormat("dd/MM/yyyy EEE", Locale.US) }
+    var isGridView by remember { mutableStateOf(false) }
 
     val pinnedNotes = remember(state.notes) { state.notes.filter { it.pinned } }
     val unpinnedByDate = remember(state.notes) {
@@ -90,6 +93,9 @@ fun NotesListScreen(
         item(key = "large_title") {
             AppleLargeTitleHeader(title = "Notes") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { isGridView = !isGridView }) {
+                        Text(if (isGridView) "List" else "Grid")
+                    }
                     IconButton(onClick = onSearchClick) {
                         Icon(
                             imageVector = Icons.Default.Search,
@@ -135,24 +141,103 @@ fun NotesListScreen(
                 if (pinnedNotes.isNotEmpty()) {
                     item(key = "pinned_group") {
                         MementoSectionLabel("Pinned")
-                        NotesGroupCard(
-                            notes = pinnedNotes,
-                            timeFmt = timeFmt,
-                            onNoteClick = onNoteClick,
-                            onTogglePin = onTogglePin,
-                        )
+                        if (isGridView) {
+                            NotesGridSection(
+                                notes = pinnedNotes,
+                                timeFmt = timeFmt,
+                                onNoteClick = onNoteClick,
+                                onTogglePin = onTogglePin,
+                            )
+                        } else {
+                            NotesGroupCard(
+                                notes = pinnedNotes,
+                                timeFmt = timeFmt,
+                                onNoteClick = onNoteClick,
+                                onTogglePin = onTogglePin,
+                            )
+                        }
                     }
                 }
                 unpinnedByDate.forEach { (dateHeader, dayNotes) ->
                     item(key = "date_$dateHeader") {
                         MementoSectionLabel(dateHeader)
-                        NotesGroupCard(
-                            notes = dayNotes,
-                            timeFmt = timeFmt,
-                            onNoteClick = onNoteClick,
-                            onTogglePin = onTogglePin,
+                        if (isGridView) {
+                            NotesGridSection(
+                                notes = dayNotes,
+                                timeFmt = timeFmt,
+                                onNoteClick = onNoteClick,
+                                onTogglePin = onTogglePin,
+                            )
+                        } else {
+                            NotesGroupCard(
+                                notes = dayNotes,
+                                timeFmt = timeFmt,
+                                onNoteClick = onNoteClick,
+                                onTogglePin = onTogglePin,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotesGridSection(
+    notes: List<Note>,
+    timeFmt: SimpleDateFormat,
+    onNoteClick: (String) -> Unit,
+    onTogglePin: (Note) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        notes.chunked(2).forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                pair.forEach { note ->
+                    MementoCard(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onNoteClick(note.id) },
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = timeFmt.format(Date(note.occurredAt)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = if (note.pinned) "Pinned" else "Pin",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (note.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.clickable { onTogglePin(note) },
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = note.title?.takeIf { it.isNotBlank() } ?: note.body.lines().firstOrNull().orEmpty(),
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = note.body,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
+                }
+                if (pair.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }

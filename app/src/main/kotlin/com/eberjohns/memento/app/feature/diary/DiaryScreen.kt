@@ -33,6 +33,9 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.eberjohns.memento.app.ui.MementoMarkdownText
+import com.eberjohns.memento.app.ui.applyMarkdownAutoFormat
+import com.eberjohns.memento.app.ui.toggleMarkdownCheckboxAtLine
 import com.eberjohns.memento.designsystem.component.AppleInsetDivider
 import com.eberjohns.memento.designsystem.component.AppleLargeTitleHeader
 import com.eberjohns.memento.designsystem.component.MementoCard
@@ -83,6 +86,7 @@ fun DiaryScreen(
     )
 
     var showNotes by remember(state.date) { mutableStateOf(false) }
+    var previewMarkdown by remember(state.date) { mutableStateOf(false) }
     var textFieldValue by remember(state.date) {
         mutableStateOf(
             TextFieldValue(
@@ -157,51 +161,48 @@ fun DiaryScreen(
         item(key = "diary_editor") {
             MementoCard(contentPadding = false) {
                 Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
-                    TextField(
-                        value = textFieldValue,
-                        onValueChange = { incoming ->
-                            val prevText = textFieldValue.text
-                            val nextText = incoming.text
-                            val cursor = incoming.selection.start
-                            val updated = if (
-                                nextText.length == prevText.length + 1 &&
-                                cursor > 0 &&
-                                nextText[cursor - 1] == '\n'
-                            ) {
-                                val lineStart = prevText.lastIndexOf('\n', (cursor - 2).coerceAtLeast(0))
-                                    .let { if (it < 0) 0 else it + 1 }
-                                val prevLine = prevText.substring(lineStart, (cursor - 1).coerceAtLeast(lineStart))
-                                if (prevLine.trimStart().startsWith("- ") && prevLine.trim() != "-") {
-                                    val inserted = nextText.substring(0, cursor) + "- " + nextText.substring(cursor)
-                                    TextFieldValue(inserted, TextRange(cursor + 2))
-                                } else {
-                                    incoming
-                                }
-                            } else {
-                                incoming
-                            }
-                            textFieldValue = updated
-                            onBodyChange(updated.text)
-                        },
-                        placeholder = {
-                            Text(
-                                "- returned at 2:00, ate appam...",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        },
-                        textStyle = MaterialTheme.typography.bodyLarge,
-                        minLines = 6,
-                        colors = transparentColors,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    if (previewMarkdown) {
+                        MementoMarkdownText(
+                            text = textFieldValue.text.ifBlank { "_Nothing written yet._" },
+                            onToggleCheckboxLine = { lineIdx ->
+                                val toggled = toggleMarkdownCheckboxAtLine(textFieldValue.text, lineIdx)
+                                textFieldValue = TextFieldValue(toggled, TextRange(toggled.length))
+                                onBodyChange(toggled)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                        )
+                    } else {
+                        TextField(
+                            value = textFieldValue,
+                            onValueChange = { incoming ->
+                                val updated = applyMarkdownAutoFormat(textFieldValue, incoming)
+                                textFieldValue = updated
+                                onBodyChange(updated.text)
+                            },
+                            placeholder = {
+                                Text(
+                                    "- returned at 2:00, ate appam...",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            textStyle = MaterialTheme.typography.bodyLarge,
+                            minLines = 6,
+                            colors = transparentColors,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     AppleInsetDivider()
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 8.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.Start,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TextButton(onClick = {
+                            previewMarkdown = false
                             val stamp = "- ${timeFmt.format(Date())} "
                             val current = textFieldValue.text
                             val prefix = if (current.isEmpty() || current.endsWith("\n")) "" else "\n"
@@ -210,6 +211,9 @@ fun DiaryScreen(
                             onBodyChange(next)
                         }) {
                             Text("+ ${timeFmt.format(Date())} - ")
+                        }
+                        TextButton(onClick = { previewMarkdown = !previewMarkdown }) {
+                            Text(if (previewMarkdown) "Edit" else "Preview")
                         }
                     }
                 }
