@@ -11,3 +11,5 @@ The agent appends a line whenever a new concept appears (teaching mode). Read it
 | 2026-12-31 | Compose Material 3 theme (`LifeOsTheme`) | `designsystem/src/main/kotlin/com/lifeos/designsystem/theme/Theme.kt` | |
 | 2026-12-31 | Koin dependency injection (`startKoin`, `module`) | `LifeOsApplication.kt`, `DataModule.kt`, `AppModule.kt` | |
 | 2026-12-31 | Navigation Compose (`NavHost`, `NavigationBar`) | `app/src/main/kotlin/com/lifeos/app/ui/LifeOsShell.kt` | |
+| 2026-12-31 | ViewModel + `StateFlow` + `collectAsStateWithLifecycle` | `app/.../feature/home/HomeViewModel.kt`, `HomeScreen.kt` | |
+| 2026-12-31 | Draft autosave (`DraftStore`) | `SharedPrefsDraftStore.kt` | |

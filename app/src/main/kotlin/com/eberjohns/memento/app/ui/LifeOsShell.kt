@@ -26,6 +26,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.eberjohns.memento.app.BuildConfig
+import com.eberjohns.memento.app.feature.home.HomeRoute
 import com.eberjohns.memento.designsystem.component.PlaceholderBanner
 import com.eberjohns.memento.designsystem.gallery.DesignGalleryScreen
 
@@ -83,9 +84,10 @@ fun LifeOsShell(
             modifier = Modifier.padding(innerPadding),
         ) {
             composable(TopLevelDestination.Home.route) {
-                PlaceholderScreen(
-                    title = "Memento Home",
-                    subtitle = "LifeOS foundation is running. Device ID: ${deviceId ?: "initializing..."}",
+                HomeRoute(
+                    onNoteClick = {
+                        navController.navigate(TopLevelDestination.Notes.route)
+                    },
                 )
             }
             composable(TopLevelDestination.Notes.route) {

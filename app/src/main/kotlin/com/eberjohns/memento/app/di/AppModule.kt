@@ -1,7 +1,9 @@
 package com.eberjohns.memento.app.di
 
+import com.eberjohns.memento.app.feature.home.HomeViewModel
+import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val appModule = module {
-    // ViewModels and app-level bindings will be added starting in Slice 01.
+    viewModel { HomeViewModel(noteRepository = get(), draftStore = get()) }
 }
