@@ -2,6 +2,7 @@ package com.eberjohns.memento.app.feature.notes
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,9 +13,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +52,6 @@ import java.util.Locale
 fun NotesListRoute(
     onNoteClick: (String) -> Unit,
     onSearchClick: () -> Unit = {},
-    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: NotesListViewModel = koinViewModel(),
 ) {
@@ -59,7 +60,7 @@ fun NotesListRoute(
         state = state,
         onNoteClick = onNoteClick,
         onSearchClick = onSearchClick,
-        onOpenSettings = onOpenSettings,
+        onCreateNote = { viewModel.onCreateBlankNote(onNoteClick) },
         onTogglePin = viewModel::onTogglePin,
         modifier = modifier,
     )
@@ -72,7 +73,7 @@ fun NotesListScreen(
     onTogglePin: (Note) -> Unit,
     modifier: Modifier = Modifier,
     onSearchClick: () -> Unit = {},
-    onOpenSettings: () -> Unit = {},
+    onCreateNote: () -> Unit = {},
 ) {
     val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.US) }
     val dateGroupFmt = remember { SimpleDateFormat("dd/MM/yyyy EEE", Locale.US) }
@@ -85,33 +86,28 @@ fun NotesListScreen(
             .groupBy { dateGroupFmt.format(Date(it.occurredAt)).uppercase(Locale.US) }
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item(key = "large_title") {
-            AppleLargeTitleHeader(title = "Notes") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { isGridView = !isGridView }) {
-                        Text(if (isGridView) "List" else "Grid")
-                    }
-                    IconButton(onClick = onSearchClick) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = "Search notes",
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Settings",
-                        )
+    Box(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 84.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "large_title") {
+                AppleLargeTitleHeader(title = "Notes") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { isGridView = !isGridView }) {
+                            Text(if (isGridView) "List" else "Grid")
+                        }
+                        IconButton(onClick = onSearchClick) {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = "Search notes",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
                 }
             }
-        }
 
         when {
             state.isLoading -> {
@@ -179,6 +175,18 @@ fun NotesListScreen(
                     }
                 }
             }
+        }
+        }
+
+        FloatingActionButton(
+            onClick = onCreateNote,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp),
+        ) {
+            Icon(Icons.Default.Add, contentDescription = "New Note")
         }
     }
 }

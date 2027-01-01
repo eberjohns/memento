@@ -93,6 +93,33 @@ class PilotMigrationAndGraphTest {
     }
 
     @Test
+    fun migrationV5ToV6AddsSubChecklistTimersAndEventExtras() {
+        dbFile.parentFile?.mkdirs()
+        if (dbFile.exists()) dbFile.delete()
+
+        val v5Conn = helper.createDatabase(5)
+        v5Conn.execSQL(
+            """
+            INSERT INTO habits (id, created_at, updated_at, deleted_at, device_id, rev, synced_rev, server_seq, title, schedule, target_minutes, active, details)
+            VALUES ('h-v5', 100, 100, NULL, 'dev', 1, NULL, NULL, 'Exercise', 'daily', 30, 1, '{}')
+            """.trimIndent()
+        )
+        v5Conn.close()
+
+        val v6Conn = helper.runMigrationsAndValidate(
+            version = 6,
+            migrations = listOf(LifeOsDatabase.MIGRATION_5_6),
+        )
+        v6Conn.prepare("SELECT title, timer_remaining_sec, timer_date FROM habits WHERE id = 'h-v5'").use { stmt ->
+            assertTrue(stmt.step())
+            assertEquals("Exercise", stmt.getText(0))
+            assertTrue(stmt.isNull(1))
+            assertTrue(stmt.isNull(2))
+        }
+        v6Conn.close()
+    }
+
+    @Test
     fun graphHabitsDiaryAndIntakeWorkTogether() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder<LifeOsDatabase>(context)

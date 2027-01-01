@@ -12,6 +12,8 @@ data class Habit(
     val title: String,
     val targetMinutes: Int?,
     val active: Boolean,
+    val timerRemainingSec: Int? = null,
+    val timerDate: String? = null,
 )
 
 data class Checklist(
@@ -40,6 +42,9 @@ data class ChecklistItem(
     val text: String,
     val position: Int,
     val checkedAt: Long?,
+    val parentId: String? = null,
+    val timerRemainingSec: Int? = null,
+    val timerDate: String? = null,
 )
 
 data class Completion(

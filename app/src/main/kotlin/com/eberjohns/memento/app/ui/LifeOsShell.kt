@@ -61,11 +61,10 @@ private enum class TopLevelTab(
     val label: String,
     val icon: ImageVector,
 ) {
-    Home(label = "Home", icon = Icons.Default.Home),
+    Diary(label = "Diary", icon = Icons.Default.Star),
     Notes(label = "Notes", icon = Icons.Default.Edit),
     Calendar(label = "Calendar", icon = Icons.Default.DateRange),
     Habits(label = "Habits", icon = Icons.Default.CheckCircle),
-    Diary(label = "Diary", icon = Icons.Default.Star),
 }
 
 @Composable
@@ -97,12 +96,11 @@ fun LifeOsShell(
     LaunchedEffect(requestedTabTick) {
         if (requestedTabTick > 0 && requestedTab != null) {
             val targetPage = when (requestedTab) {
-                "home" -> TopLevelTab.Home.ordinal
+                "diary", "home" -> TopLevelTab.Diary.ordinal
                 "notes" -> TopLevelTab.Notes.ordinal
                 "calendar" -> TopLevelTab.Calendar.ordinal
                 "habits" -> TopLevelTab.Habits.ordinal
-                "diary" -> TopLevelTab.Diary.ordinal
-                else -> TopLevelTab.Home.ordinal
+                else -> TopLevelTab.Diary.ordinal
             }
             navController.popBackStack("main", inclusive = false)
             pagerState.animateScrollToPage(targetPage)
@@ -167,26 +165,18 @@ fun LifeOsShell(
                     modifier = Modifier.fillMaxSize(),
                 ) { page ->
                     when (TopLevelTab.entries[page]) {
-                        TopLevelTab.Home -> HomeRoute(
-                            onNoteClick = { noteId -> navController.navigate("note/$noteId") },
-                            onSearchClick = { navController.navigate("search") },
+                        TopLevelTab.Diary -> DiaryRoute(
                             onOpenSettings = { navController.navigate("settings") },
                         )
                         TopLevelTab.Notes -> NotesListRoute(
                             onNoteClick = { noteId -> navController.navigate("note/$noteId") },
                             onSearchClick = { navController.navigate("search") },
-                            onOpenSettings = { navController.navigate("settings") },
                         )
                         TopLevelTab.Calendar -> CalendarRoute(
-                            onOpenSettings = { navController.navigate("settings") },
                             viewModel = planViewModel,
                         )
                         TopLevelTab.Habits -> HabitsRoute(
-                            onOpenSettings = { navController.navigate("settings") },
                             viewModel = planViewModel,
-                        )
-                        TopLevelTab.Diary -> DiaryRoute(
-                            onOpenSettings = { navController.navigate("settings") },
                         )
                     }
                 }

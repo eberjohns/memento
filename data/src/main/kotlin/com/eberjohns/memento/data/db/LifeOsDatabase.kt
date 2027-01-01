@@ -32,7 +32,7 @@ import java.io.File
         IntakeItemEntity::class,
         ProposalEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class LifeOsDatabase : RoomDatabase() {
@@ -47,7 +47,7 @@ abstract class LifeOsDatabase : RoomDatabase() {
 
     companion object {
         const val DATABASE_NAME = "memento.db"
-        const val CURRENT_VERSION = 5
+        const val CURRENT_VERSION = 6
 
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(connection: SQLiteConnection) {
@@ -282,6 +282,18 @@ abstract class LifeOsDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("ALTER TABLE `habits` ADD COLUMN `timer_remaining_sec` INTEGER")
+                connection.execSQL("ALTER TABLE `habits` ADD COLUMN `timer_date` TEXT")
+                connection.execSQL("ALTER TABLE `checklist_items` ADD COLUMN `parent_id` TEXT")
+                connection.execSQL("ALTER TABLE `checklist_items` ADD COLUMN `timer_remaining_sec` INTEGER")
+                connection.execSQL("ALTER TABLE `checklist_items` ADD COLUMN `timer_date` TEXT")
+                connection.execSQL("ALTER TABLE `events` ADD COLUMN `comments` TEXT")
+                connection.execSQL("ALTER TABLE `events` ADD COLUMN `extra_photos` TEXT")
+            }
+        }
+
         val FTS5_CALLBACK = object : Callback() {
             override fun onCreate(connection: SQLiteConnection) {
                 super.onCreate(connection)
@@ -305,7 +317,7 @@ abstract class LifeOsDatabase : RoomDatabase() {
             )
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .addCallback(FTS5_CALLBACK)
                 .build()
         }

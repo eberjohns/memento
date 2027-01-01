@@ -3,7 +3,6 @@ package com.eberjohns.memento.app.feature.plan
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -26,20 +24,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,24 +69,22 @@ import com.eberjohns.memento.designsystem.component.MementoSectionLabel
 import com.eberjohns.memento.designsystem.theme.AppleColors
 import org.koin.androidx.compose.koinViewModel
 
-private const val SUB_PREFIX = "↳ "
-
 @Composable
 fun HabitsRoute(
     modifier: Modifier = Modifier,
-    onOpenSettings: () -> Unit = {},
     viewModel: PlanViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     HabitsScreen(
         state = state,
         onCreateHabit = viewModel::onCreateHabit,
+        onUpdateHabit = viewModel::onUpdateHabit,
+        onDeleteHabit = viewModel::onDeleteHabit,
         onToggleHabit = viewModel::onToggleHabit,
         onAddChecklistItem = viewModel::onAddDailyChecklistItem,
         onUpdateChecklistItemText = viewModel::onUpdateChecklistItemText,
         onDeleteChecklistItem = viewModel::onDeleteChecklistItem,
         onToggleChecklistItem = viewModel::onToggleChecklistItem,
-        onOpenSettings = onOpenSettings,
         modifier = modifier,
     )
 }
@@ -94,12 +93,13 @@ fun HabitsRoute(
 fun HabitsScreen(
     state: PlanUiState,
     onCreateHabit: (String, Int?) -> Unit,
+    onUpdateHabit: (String, String, Int?) -> Unit,
+    onDeleteHabit: (String) -> Unit,
     onToggleHabit: (Habit) -> Unit,
-    onAddChecklistItem: (String) -> Unit,
+    onAddChecklistItem: (String, String?) -> Unit,
     onUpdateChecklistItemText: (String, String) -> Unit,
     onDeleteChecklistItem: (String) -> Unit,
     onToggleChecklistItem: (String) -> Unit,
-    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -108,9 +108,9 @@ fun HabitsScreen(
     val timerState by FocusTimerManager.state.collectAsStateWithLifecycle()
 
     var newHabitTitle by remember { mutableStateOf("") }
-    var newHabitMinutes by remember { mutableStateOf<Int?>(30) }
+    var newHabitMinutesText by remember { mutableStateOf("") }
     var newChecklistItem by remember { mutableStateOf("") }
-    var addAsSubItem by remember { mutableStateOf(false) }
+    var editingHabit by remember { mutableStateOf<Habit?>(null) }
     var editingItem by remember { mutableStateOf<ChecklistItem?>(null) }
 
     val completedHabitIds = remember(state.todayCompletions) {
@@ -121,6 +121,12 @@ fun HabitsScreen(
             .filter { it.subjectType == "habit" && it.occurrenceDate != null }
             .groupBy { it.subjectId }
             .mapValues { (_, list) -> list.mapNotNull { it.occurrenceDate }.toSet() }
+    }
+    val topLevelItems = remember(state.activeChecklistItems) {
+        state.activeChecklistItems.filter { it.parentId == null }
+    }
+    val childrenByParent = remember(state.activeChecklistItems) {
+        state.activeChecklistItems.filter { it.parentId != null }.groupBy { it.parentId!! }
     }
     val transparentColors = TextFieldDefaults.colors(
         focusedContainerColor = Color.Transparent,
@@ -135,11 +141,7 @@ fun HabitsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "large_title") {
-            AppleLargeTitleHeader(title = "Habits") {
-                IconButton(onClick = onOpenSettings) {
-                    Icon(Icons.Default.Settings, contentDescription = "Settings")
-                }
-            }
+            AppleLargeTitleHeader(title = "Habits")
         }
 
         if (timerState.isRunning || timerState.isAlarmRinging) {
@@ -186,7 +188,7 @@ fun HabitsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                MementoSectionLabel("Daily Habits (resets daily)")
+                MementoSectionLabel("Daily Habits (swipe left to delete)")
                 if (state.habits.isNotEmpty()) {
                     Text(
                         text = "$doneCount/${state.habits.size}",
@@ -201,173 +203,180 @@ fun HabitsScreen(
                 state.habits.forEach { habit ->
                     val done = habit.id in completedHabitIds
                     val datesDone = habitCompletedDates[habit.id].orEmpty()
-                    val mins = habit.targetMinutes ?: 30
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onToggleHabit(habit)
-                            }
-                            .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        AppleCheckCircle(checked = done, activeColor = appleGreen)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(habit.title, style = MaterialTheme.typography.bodyLarge)
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                if (habit.targetMinutes != null) {
-                                    Text(
-                                        text = "${habit.targetMinutes}m",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                    val remainingToday = if (habit.timerDate == state.todayDate) habit.timerRemainingSec else null
+                    val defaultMins = habit.targetMinutes ?: 30
+
+                    SwipeDeleteContainer(onDelete = { onDeleteHabit(habit.id) }) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surface)
+                                .clickable {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onToggleHabit(habit)
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    state.last7Dates.forEach { d ->
-                                        Box(
-                                            modifier = Modifier
-                                                .size(6.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    if (d in datesDone) appleGreen
-                                                    else MaterialTheme.colorScheme.outlineVariant
-                                                ),
+                                .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            AppleCheckCircle(checked = done, activeColor = appleGreen)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(habit.title, style = MaterialTheme.typography.bodyLarge)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    if (habit.targetMinutes != null) {
+                                        Text(
+                                            text = "${habit.targetMinutes}m",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        state.last7Dates.forEach { d ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(6.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        if (d in datesDone) appleGreen
+                                                        else MaterialTheme.colorScheme.outlineVariant
+                                                    ),
+                                            )
+                                        }
                                     }
                                 }
                             }
-                        }
-                        TextButton(
-                            onClick = {
-                                FocusTimerManager.start(
-                                    context = context,
-                                    subjectType = "habit",
-                                    subjectId = habit.id,
-                                    title = habit.title,
-                                    minutes = mins,
+                            if (habit.targetMinutes != null || remainingToday != null) {
+                                TextButton(
+                                    onClick = {
+                                        FocusTimerManager.start(
+                                            context = context,
+                                            subjectType = "habit",
+                                            subjectId = habit.id,
+                                            title = habit.title,
+                                            minutes = defaultMins,
+                                            initialRemainingSec = remainingToday,
+                                        )
+                                    },
+                                ) {
+                                    val label = if (remainingToday != null && remainingToday > 0) {
+                                        "▶ %d:%02d".format(remainingToday / 60, remainingToday % 60)
+                                    } else {
+                                        "▶ ${defaultMins}m"
+                                    }
+                                    Text(label)
+                                }
+                            }
+                            IconButton(onClick = { editingHabit = habit }) {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = "Edit habit",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
                                 )
-                            },
-                        ) {
-                            Text("▶ ${mins}m")
+                            }
                         }
                     }
                     AppleInsetDivider()
                 }
-                Column(modifier = Modifier.padding(bottom = 4.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(end = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TextField(
-                            value = newHabitTitle,
-                            onValueChange = { newHabitTitle = it },
-                            placeholder = { Text("New habit...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(
-                                onDone = {
-                                    if (newHabitTitle.isNotBlank()) {
-                                        onCreateHabit(newHabitTitle, newHabitMinutes)
-                                        newHabitTitle = ""
-                                    }
-                                },
-                            ),
-                            colors = transparentColors,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (newHabitTitle.isNotBlank()) {
-                            TextButton(
-                                onClick = {
-                                    onCreateHabit(newHabitTitle, newHabitMinutes)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextField(
+                        value = newHabitTitle,
+                        onValueChange = { newHabitTitle = it },
+                        placeholder = { Text("New habit...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                if (newHabitTitle.isNotBlank()) {
+                                    onCreateHabit(newHabitTitle, newHabitMinutesText.toIntOrNull())
                                     newHabitTitle = ""
-                                },
-                            ) { Text("Add") }
-                        }
-                    }
-                    Row(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        listOf(null to "No timer", 15 to "15m", 30 to "30m", 45 to "45m", 60 to "60m").forEach { (m, label) ->
-                            FilterChip(
-                                selected = newHabitMinutes == m,
-                                onClick = { newHabitMinutes = m },
-                                label = { Text(label) },
-                            )
-                        }
+                                    newHabitMinutesText = ""
+                                }
+                            },
+                        ),
+                        colors = transparentColors,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextField(
+                        value = newHabitMinutesText,
+                        onValueChange = { newHabitMinutesText = it.filter { c -> c.isDigit() }.take(3) },
+                        placeholder = { Text("min", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = transparentColors,
+                        modifier = Modifier.width(68.dp),
+                    )
+                    if (newHabitTitle.isNotBlank()) {
+                        TextButton(
+                            onClick = {
+                                onCreateHabit(newHabitTitle, newHabitMinutesText.toIntOrNull())
+                                newHabitTitle = ""
+                                newHabitMinutesText = ""
+                            },
+                        ) { Text("Add") }
                     }
                 }
             }
         }
 
         item(key = "checklist_section") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MementoSectionLabel("Daily Checklist (one-off)")
-                TextButton(onClick = { addAsSubItem = !addAsSubItem }) {
-                    Text(if (addAsSubItem) "Adding: Sub-item" else "Adding: Item")
-                }
-            }
+            MementoSectionLabel("Daily Checklist (swipe left to delete)")
             MementoCard(contentPadding = false) {
-                state.activeChecklistItems.forEach { item ->
-                    val checked = item.checkedAt != null
-                    val isSub = item.text.startsWith(SUB_PREFIX)
-                    val displayText = if (isSub) item.text.removePrefix(SUB_PREFIX) else item.text
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onToggleChecklistItem(item.id)
-                            }
-                            .padding(
-                                start = if (isSub) 36.dp else 16.dp,
-                                top = 10.dp,
-                                bottom = 10.dp,
-                                end = 4.dp,
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        AppleCheckCircle(
-                            checked = checked,
-                            activeColor = MaterialTheme.colorScheme.primary,
-                        )
-                        Box(modifier = Modifier.weight(1f)) {
-                            if (checked) {
-                                Text(
-                                    text = displayText,
-                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                        textDecoration = TextDecoration.LineThrough,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            } else {
-                                MementoMarkdownText(text = displayText)
-                            }
-                        }
-                        IconButton(onClick = { editingItem = item }) {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = "Edit item",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
+                topLevelItems.forEach { parentItem ->
+                    ChecklistItemRow(
+                        item = parentItem,
+                        isSubItem = false,
+                        todayDate = state.todayDate,
+                        onToggle = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onToggleChecklistItem(parentItem.id)
+                        },
+                        onEdit = { editingItem = parentItem },
+                        onDelete = { onDeleteChecklistItem(parentItem.id) },
+                        onStartTimer = { mins, rem ->
+                            FocusTimerManager.start(
+                                context = context,
+                                subjectType = "checklist_item",
+                                subjectId = parentItem.id,
+                                title = parentItem.text,
+                                minutes = mins,
+                                initialRemainingSec = rem,
                             )
-                        }
-                    }
+                        },
+                    )
                     AppleInsetDivider()
+                    childrenByParent[parentItem.id].orEmpty().forEach { sub ->
+                        ChecklistItemRow(
+                            item = sub,
+                            isSubItem = true,
+                            todayDate = state.todayDate,
+                            onToggle = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onToggleChecklistItem(sub.id)
+                            },
+                            onEdit = { editingItem = sub },
+                            onDelete = { onDeleteChecklistItem(sub.id) },
+                            onStartTimer = { mins, rem ->
+                                FocusTimerManager.start(
+                                    context = context,
+                                    subjectType = "checklist_item",
+                                    subjectId = sub.id,
+                                    title = sub.text,
+                                    minutes = mins,
+                                    initialRemainingSec = rem,
+                                )
+                            },
+                        )
+                        AppleInsetDivider()
+                    }
                 }
                 Row(
                     modifier = Modifier
@@ -380,7 +389,7 @@ fun HabitsScreen(
                         onValueChange = { newChecklistItem = it },
                         placeholder = {
                             Text(
-                                if (addAsSubItem) "New sub-checklist item..." else "New checklist item...",
+                                "New checklist item...",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         },
@@ -389,8 +398,7 @@ fun HabitsScreen(
                         keyboardActions = KeyboardActions(
                             onDone = {
                                 if (newChecklistItem.isNotBlank()) {
-                                    val textToSave = if (addAsSubItem) "$SUB_PREFIX$newChecklistItem" else newChecklistItem
-                                    onAddChecklistItem(textToSave)
+                                    onAddChecklistItem(newChecklistItem, null)
                                     newChecklistItem = ""
                                 }
                             },
@@ -401,8 +409,7 @@ fun HabitsScreen(
                     if (newChecklistItem.isNotBlank()) {
                         TextButton(
                             onClick = {
-                                val textToSave = if (addAsSubItem) "$SUB_PREFIX$newChecklistItem" else newChecklistItem
-                                onAddChecklistItem(textToSave)
+                                onAddChecklistItem(newChecklistItem, null)
                                 newChecklistItem = ""
                             },
                         ) { Text("Add") }
@@ -412,12 +419,61 @@ fun HabitsScreen(
         }
     }
 
+    editingHabit?.let { habit ->
+        var editTitle by remember(habit.id) { mutableStateOf(habit.title) }
+        var editMins by remember(habit.id) { mutableStateOf(habit.targetMinutes?.toString() ?: "") }
+        AlertDialog(
+            onDismissRequest = { editingHabit = null },
+            title = { Text("Edit Habit") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = editTitle,
+                        onValueChange = { editTitle = it },
+                        label = { Text("Habit title") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = editMins,
+                        onValueChange = { editMins = it.filter { c -> c.isDigit() }.take(3) },
+                        label = { Text("Timer minutes (optional)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextButton(
+                        onClick = {
+                            editingHabit = null
+                            onDeleteHabit(habit.id)
+                        },
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Delete Habit", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = editTitle.isNotBlank(),
+                    onClick = {
+                        onUpdateHabit(habit.id, editTitle, editMins.toIntOrNull())
+                        editingHabit = null
+                    },
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingHabit = null }) { Text("Cancel") }
+            },
+        )
+    }
+
     editingItem?.let { item ->
-        val isSub = item.text.startsWith(SUB_PREFIX)
-        var editText by remember(item.id) {
-            mutableStateOf(if (isSub) item.text.removePrefix(SUB_PREFIX) else item.text)
-        }
-        var editIsSub by remember(item.id) { mutableStateOf(isSub) }
+        var editText by remember(item.id) { mutableStateOf(item.text) }
+        var customMinutes by remember(item.id) { mutableStateOf("25") }
+        var newSubItemText by remember(item.id) { mutableStateOf("") }
+        val remainingToday = if (item.timerDate == state.todayDate) item.timerRemainingSec else null
 
         AlertDialog(
             onDismissRequest = { editingItem = null },
@@ -430,27 +486,63 @@ fun HabitsScreen(
                         label = { Text("Item (Markdown & links supported)") },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    FilterChip(
-                        selected = editIsSub,
-                        onClick = { editIsSub = !editIsSub },
-                        label = { Text("Sub-item (indented)") },
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("Start Timer", style = MaterialTheme.typography.labelMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(15, 30, 45).forEach { mins ->
+                    if (item.parentId == null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            OutlinedTextField(
+                                value = newSubItemText,
+                                onValueChange = { newSubItemText = it },
+                                label = { Text("Add sub-item") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                            )
                             OutlinedButton(
+                                enabled = newSubItemText.isNotBlank(),
                                 onClick = {
-                                    editingItem = null
-                                    FocusTimerManager.start(
-                                        context = context,
-                                        subjectType = "checklist_item",
-                                        subjectId = item.id,
-                                        title = editText,
-                                        minutes = mins,
-                                    )
+                                    onAddChecklistItem(newSubItemText, item.id)
+                                    newSubItemText = ""
                                 },
-                            ) { Text("${mins}m") }
+                            ) { Text("+") }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = customMinutes,
+                            onValueChange = { customMinutes = it.filter { c -> c.isDigit() }.take(3) },
+                            label = { Text("Timer (min)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Button(
+                            onClick = {
+                                val mins = customMinutes.toIntOrNull()?.coerceAtLeast(1) ?: 25
+                                editingItem = null
+                                FocusTimerManager.start(
+                                    context = context,
+                                    subjectType = "checklist_item",
+                                    subjectId = item.id,
+                                    title = editText,
+                                    minutes = mins,
+                                    initialRemainingSec = remainingToday,
+                                )
+                            },
+                        ) {
+                            Text(
+                                if (remainingToday != null && remainingToday > 0) {
+                                    "Resume %d:%02d".format(remainingToday / 60, remainingToday % 60)
+                                } else {
+                                    "Start"
+                                }
+                            )
                         }
                     }
                     TextButton(
@@ -469,8 +561,7 @@ fun HabitsScreen(
                 TextButton(
                     enabled = editText.isNotBlank(),
                     onClick = {
-                        val final = if (editIsSub) "$SUB_PREFIX${editText.trim()}" else editText.trim()
-                        onUpdateChecklistItemText(item.id, final)
+                        onUpdateChecklistItemText(item.id, editText.trim())
                         editingItem = null
                     },
                 ) { Text("Save") }
@@ -480,6 +571,106 @@ fun HabitsScreen(
             },
         )
     }
+}
+
+@Composable
+private fun ChecklistItemRow(
+    item: ChecklistItem,
+    isSubItem: Boolean,
+    todayDate: String,
+    onToggle: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onStartTimer: (Int, Int?) -> Unit,
+) {
+    val checked = item.checkedAt != null
+    val remainingToday = if (item.timerDate == todayDate) item.timerRemainingSec else null
+
+    SwipeDeleteContainer(onDelete = onDelete) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .clickable(onClick = onToggle)
+                .padding(
+                    start = if (isSubItem) 40.dp else 16.dp,
+                    top = 10.dp,
+                    bottom = 10.dp,
+                    end = 4.dp,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            AppleCheckCircle(
+                checked = checked,
+                activeColor = MaterialTheme.colorScheme.primary,
+            )
+            Box(modifier = Modifier.weight(1f)) {
+                if (checked) {
+                    Text(
+                        text = item.text,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            textDecoration = TextDecoration.LineThrough,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    MementoMarkdownText(text = item.text)
+                }
+            }
+            if (remainingToday != null && remainingToday > 0) {
+                TextButton(onClick = { onStartTimer((remainingToday + 59) / 60, remainingToday) }) {
+                    Text("▶ %d:%02d".format(remainingToday / 60, remainingToday % 60))
+                }
+            }
+            IconButton(onClick = onEdit) {
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = "Edit item",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeDeleteContainer(
+    onDelete: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            if (value == SwipeToDismissBoxValue.EndToStart) {
+                onDelete()
+                true
+            } else {
+                false
+            }
+        },
+    )
+    SwipeToDismissBox(
+        state = dismissState,
+        enableDismissFromStartToEnd = false,
+        backgroundContent = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.error)
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = "Delete",
+                    tint = Color.White,
+                )
+            }
+        },
+        content = { content() },
+    )
 }
 
 @Composable

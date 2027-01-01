@@ -10,6 +10,8 @@ import com.eberjohns.memento.core.repository.EventRepository
 import com.eberjohns.memento.core.repository.NoteRepository
 import com.eberjohns.memento.core.repository.RelationRepository
 import com.eberjohns.memento.core.repository.SearchAndTagRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +22,8 @@ data class NoteDetailUiState(
     val note: Note? = null,
     val title: String = "",
     val body: String = "",
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
     val tags: List<Tag> = emptyList(),
     val relations: List<Relation> = emptyList(),
     val availableEvents: List<Event> = emptyList(),
@@ -41,6 +45,9 @@ class NoteDetailViewModel(
     val uiState: StateFlow<NoteDetailUiState> = _uiState.asStateFlow()
 
     private var initializedFields = false
+    private var autoSaveJob: Job? = null
+    private val undoStack = ArrayDeque<Pair<String, String>>()
+    private val redoStack = ArrayDeque<Pair<String, String>>()
 
     init {
         viewModelScope.launch {
@@ -86,14 +93,83 @@ class NoteDetailViewModel(
     }
 
     fun onTitleChange(title: String) {
-        _uiState.update { it.copy(title = title, savedMessage = null) }
+        val cur = _uiState.value
+        if (cur.title == title) return
+        pushUndo(cur.title, cur.body)
+        _uiState.update {
+            it.copy(
+                title = title,
+                canUndo = undoStack.isNotEmpty(),
+                canRedo = false,
+                savedMessage = "Saving...",
+            )
+        }
+        scheduleAutoSave()
     }
 
     fun onBodyChange(body: String) {
-        _uiState.update { it.copy(body = body, savedMessage = null) }
+        val cur = _uiState.value
+        if (cur.body == body) return
+        pushUndo(cur.title, cur.body)
+        _uiState.update {
+            it.copy(
+                body = body,
+                canUndo = undoStack.isNotEmpty(),
+                canRedo = false,
+                savedMessage = "Saving...",
+            )
+        }
+        scheduleAutoSave()
+    }
+
+    fun onUndo() {
+        val prev = undoStack.removeLastOrNull() ?: return
+        val cur = _uiState.value
+        redoStack.addLast(cur.title to cur.body)
+        _uiState.update {
+            it.copy(
+                title = prev.first,
+                body = prev.second,
+                canUndo = undoStack.isNotEmpty(),
+                canRedo = redoStack.isNotEmpty(),
+                savedMessage = "Saving...",
+            )
+        }
+        scheduleAutoSave()
+    }
+
+    fun onRedo() {
+        val next = redoStack.removeLastOrNull() ?: return
+        val cur = _uiState.value
+        undoStack.addLast(cur.title to cur.body)
+        _uiState.update {
+            it.copy(
+                title = next.first,
+                body = next.second,
+                canUndo = undoStack.isNotEmpty(),
+                canRedo = redoStack.isNotEmpty(),
+                savedMessage = "Saving...",
+            )
+        }
+        scheduleAutoSave()
+    }
+
+    private fun pushUndo(title: String, body: String) {
+        undoStack.addLast(title to body)
+        if (undoStack.size > 50) undoStack.removeFirst()
+        redoStack.clear()
+    }
+
+    private fun scheduleAutoSave() {
+        autoSaveJob?.cancel()
+        autoSaveJob = viewModelScope.launch {
+            delay(450L)
+            onSave()
+        }
     }
 
     fun onSave(onSuccess: () -> Unit = {}) {
+        autoSaveJob?.cancel()
         val current = _uiState.value
         if (current.body.isBlank() || current.isSaving) return
 

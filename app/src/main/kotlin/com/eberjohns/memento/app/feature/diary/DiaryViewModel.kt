@@ -22,6 +22,7 @@ import java.util.Locale
 data class DiaryUiState(
     val date: String = "",
     val dayLabel: String = "",
+    val isToday: Boolean = true,
     val dayView: DayViewData? = null,
     val draftBody: String = "",
     val saveStatus: String = "",
@@ -62,6 +63,7 @@ class DiaryViewModel(
         DiaryUiState(
             date = dayView.date,
             dayLabel = labelFmt.format(cal.time).uppercase(Locale.US),
+            isToday = offset == 0,
             dayView = dayView,
             draftBody = draftBody,
             saveStatus = status,

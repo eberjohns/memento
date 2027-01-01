@@ -28,6 +28,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -86,7 +88,8 @@ fun DiaryScreen(
     )
 
     var showNotes by remember(state.date) { mutableStateOf(false) }
-    var previewMarkdown by remember(state.date) { mutableStateOf(false) }
+    var previewMarkdown by remember(state.date, state.isToday) { mutableStateOf(!state.isToday) }
+    val editorFocusRequester = remember { FocusRequester() }
     var textFieldValue by remember(state.date) {
         mutableStateOf(
             TextFieldValue(
@@ -94,6 +97,12 @@ fun DiaryScreen(
                 selection = TextRange(state.draftBody.length),
             )
         )
+    }
+
+    LaunchedEffect(state.date, state.isToday) {
+        if (state.isToday && !previewMarkdown) {
+            runCatching { editorFocusRequester.requestFocus() }
+        }
     }
 
     LaunchedEffect(state.date, state.draftBody) {
@@ -190,7 +199,9 @@ fun DiaryScreen(
                             textStyle = MaterialTheme.typography.bodyLarge,
                             minLines = 6,
                             colors = transparentColors,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(editorFocusRequester),
                         )
                     }
                     AppleInsetDivider()

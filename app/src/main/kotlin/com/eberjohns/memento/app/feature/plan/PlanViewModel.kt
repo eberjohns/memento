@@ -44,6 +44,7 @@ data class PlanUiState(
     val displayedMonth: Int = 0, // 0-indexed Calendar.MONTH
     val eventSearchQuery: String = "",
     val selectedCategory: String = "all",
+    val selectedStatus: String = "all",
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -67,6 +68,7 @@ class PlanViewModel(
     private val displayedMonthState = MutableStateFlow(initialCal.get(Calendar.MONTH))
     private val eventSearchState = MutableStateFlow("")
     private val selectedCategoryState = MutableStateFlow("all")
+    private val selectedStatusState = MutableStateFlow("all")
 
     private val firstChecklistItemsFlow = planRepository.observeChecklists().flatMapLatest { lists ->
         val first = lists.firstOrNull()
@@ -87,6 +89,7 @@ class PlanViewModel(
         displayedMonthState,
         eventSearchState,
         selectedCategoryState,
+        selectedStatusState,
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         PlanUiState(
@@ -105,6 +108,7 @@ class PlanViewModel(
             displayedMonth = values[10] as Int,
             eventSearchQuery = values[11] as String,
             selectedCategory = values[12] as String,
+            selectedStatus = values[13] as String,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -162,18 +166,31 @@ class PlanViewModel(
         }
     }
 
+    fun onUpdateHabit(habitId: String, title: String, targetMinutes: Int?) {
+        if (title.isBlank()) return
+        viewModelScope.launch {
+            planRepository.updateHabit(habitId, title, targetMinutes)
+        }
+    }
+
+    fun onDeleteHabit(habitId: String) {
+        viewModelScope.launch {
+            planRepository.softDeleteHabit(habitId)
+        }
+    }
+
     fun onToggleHabit(habit: Habit) {
         viewModelScope.launch {
             planRepository.toggleHabitForDate(habit.id, todayDate, habit.targetMinutes)
         }
     }
 
-    fun onAddDailyChecklistItem(text: String) {
+    fun onAddDailyChecklistItem(text: String, parentId: String? = null) {
         if (text.isBlank()) return
         viewModelScope.launch {
             val currentLists = uiState.value.checklists
             val checklist = currentLists.firstOrNull() ?: planRepository.createChecklist("Daily Checklist", "daily")
-            planRepository.addChecklistItem(checklist.id, text)
+            planRepository.addChecklistItem(checklist.id, text, parentId)
         }
     }
 
@@ -204,11 +221,17 @@ class PlanViewModel(
         selectedCategoryState.value = category
     }
 
+    fun onSelectStatus(status: String) {
+        selectedStatusState.value = status
+    }
+
     fun onCreateEvent(
         title: String,
         startAtMs: Long,
+        endAtMs: Long? = null,
         location: String?,
         category: String = "personal",
+        attachmentUri: String? = null,
         reminderMinutesBefore: Int? = 30,
     ) {
         if (title.isBlank()) return
@@ -216,12 +239,26 @@ class PlanViewModel(
             eventRepository.createEvent(
                 title = title,
                 startAt = startAtMs,
+                endAt = endAtMs,
                 tz = TimeZone.getDefault().id,
                 category = category,
                 location = location,
+                attachmentUri = attachmentUri,
                 reminderMinutesBefore = reminderMinutesBefore,
             )
             ReminderScheduler.scheduleAllPending(context, eventRepository)
+        }
+    }
+
+    fun onAddEventComment(eventId: String, comment: String) {
+        viewModelScope.launch {
+            eventRepository.addEventComment(eventId, comment)
+        }
+    }
+
+    fun onAddEventPhoto(eventId: String, photoPath: String) {
+        viewModelScope.launch {
+            eventRepository.addEventPhoto(eventId, photoPath)
         }
     }
 

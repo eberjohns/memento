@@ -32,4 +32,11 @@ class NotesListViewModel(
             noteRepository.setPinned(note.id, !note.pinned)
         }
     }
+
+    fun onCreateBlankNote(onCreated: (String) -> Unit) {
+        viewModelScope.launch {
+            val note = noteRepository.createNote(text = " ")
+            onCreated(note.id)
+        }
+    }
 }

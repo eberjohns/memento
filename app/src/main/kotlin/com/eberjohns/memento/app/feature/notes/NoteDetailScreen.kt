@@ -14,10 +14,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -29,7 +30,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,7 +75,8 @@ fun NoteDetailRoute(
         onBack = onBack,
         onTitleChange = viewModel::onTitleChange,
         onBodyChange = viewModel::onBodyChange,
-        onSave = { viewModel.onSave(onSuccess = onBack) },
+        onUndo = viewModel::onUndo,
+        onRedo = viewModel::onRedo,
         onTogglePin = viewModel::onTogglePin,
         onAddTag = viewModel::onAddTag,
         onRemoveTag = viewModel::onRemoveTag,
@@ -93,10 +98,11 @@ fun NoteDetailScreen(
     onBack: () -> Unit,
     onTitleChange: (String) -> Unit,
     onBodyChange: (String) -> Unit,
-    onSave: () -> Unit,
     onTogglePin: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    onUndo: () -> Unit = {},
+    onRedo: () -> Unit = {},
     onAddTag: (String) -> Unit = {},
     onRemoveTag: (String) -> Unit = {},
     onLinkToEvent: (String) -> Unit = {},
@@ -106,9 +112,16 @@ fun NoteDetailScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
-                title = { Text("Note") },
+                title = {
+                    Text(
+                        text = state.savedMessage ?: "Note",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -119,6 +132,8 @@ fun NoteDetailScreen(
                 },
                 actions = {
                     if (state.note != null) {
+                        TextButton(onClick = onUndo, enabled = state.canUndo) { Text("Undo") }
+                        TextButton(onClick = onRedo, enabled = state.canRedo) { Text("Redo") }
                         IconButton(onClick = onTogglePin) {
                             Icon(
                                 imageVector = if (pinned) Icons.Filled.Star else Icons.Outlined.Star,
@@ -166,75 +181,146 @@ fun NoteDetailScreen(
                 }
             }
             else -> {
-                var modeTab by remember { mutableIntStateOf(0) } // 0 = Edit, 1 = Preview
+                var modeTab by remember { mutableIntStateOf(0) } // 0 = Edit, 1 = Preview, 2 = Reorder List
                 var bodyField by remember(state.note.id) {
                     mutableStateOf(TextFieldValue(state.body, TextRange(state.body.length)))
                 }
-                LaunchedEffect(state.note.id, state.body) {
-                    if (bodyField.text.isEmpty() && state.body.isNotEmpty()) {
+                LaunchedEffect(state.body) {
+                    if (bodyField.text != state.body) {
                         bodyField = TextFieldValue(state.body, TextRange(state.body.length))
                     }
                 }
+                val transparentColors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                )
 
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .padding(LifeOsSpacing.md)
+                        .padding(horizontal = LifeOsSpacing.md, vertical = LifeOsSpacing.xs)
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(LifeOsSpacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs),
                 ) {
                     AppleSegmentedControl(
-                        options = listOf("Edit", "Preview"),
+                        options = listOf("Edit", "Preview", "Reorder"),
                         selectedIndex = modeTab,
                         onSelect = { modeTab = it },
                     )
-                    OutlinedTextField(
+                    TextField(
                         value = state.title,
                         onValueChange = onTitleChange,
-                        label = { Text("Title (optional)") },
+                        placeholder = {
+                            Text(
+                                "Title",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        textStyle = MaterialTheme.typography.headlineSmall,
                         singleLine = true,
+                        colors = transparentColors,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (modeTab == 0) {
-                        OutlinedTextField(
-                            value = bodyField,
-                            onValueChange = { incoming ->
-                                val formatted = applyMarkdownAutoFormat(bodyField, incoming)
-                                bodyField = formatted
-                                onBodyChange(formatted.text)
-                            },
-                            label = { Text("Note (Markdown supported)") },
-                            minLines = 8,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs)) {
-                            TextButton(onClick = {
-                                val cur = bodyField.text
-                                val prefix = if (cur.isEmpty() || cur.endsWith("\n")) "" else "\n"
-                                val next = "$cur$prefix- [ ] "
-                                bodyField = TextFieldValue(next, TextRange(next.length))
-                                onBodyChange(next)
-                            }) { Text("+ Checklist") }
-                            TextButton(onClick = {
-                                val cur = bodyField.text
-                                val prefix = if (cur.isEmpty() || cur.endsWith("\n")) "" else "\n"
-                                val next = "$cur$prefix## "
-                                bodyField = TextFieldValue(next, TextRange(next.length))
-                                onBodyChange(next)
-                            }) { Text("+ Heading") }
-                        }
-                    } else {
-                        MementoCard {
-                            MementoMarkdownText(
-                                text = bodyField.text.ifBlank { "_Empty note_" },
-                                onToggleCheckboxLine = { lineIdx ->
-                                    val toggled = toggleMarkdownCheckboxAtLine(bodyField.text, lineIdx)
-                                    bodyField = TextFieldValue(toggled, TextRange(toggled.length))
-                                    onBodyChange(toggled)
+                    when (modeTab) {
+                        0 -> {
+                            TextField(
+                                value = bodyField,
+                                onValueChange = { incoming ->
+                                    val formatted = applyMarkdownAutoFormat(bodyField, incoming)
+                                    bodyField = formatted
+                                    onBodyChange(formatted.text)
                                 },
+                                placeholder = {
+                                    Text(
+                                        "Start writing...",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                },
+                                textStyle = MaterialTheme.typography.bodyLarge,
+                                minLines = 12,
+                                colors = transparentColors,
                                 modifier = Modifier.fillMaxWidth(),
                             )
+                            Row(horizontalArrangement = Arrangement.spacedBy(LifeOsSpacing.xs)) {
+                                TextButton(onClick = {
+                                    val cur = bodyField.text
+                                    val prefix = if (cur.isEmpty() || cur.endsWith("\n")) "" else "\n"
+                                    val next = "$cur$prefix- [ ] "
+                                    bodyField = TextFieldValue(next, TextRange(next.length))
+                                    onBodyChange(next)
+                                }) { Text("+ Checklist") }
+                                TextButton(onClick = {
+                                    val cur = bodyField.text
+                                    val prefix = if (cur.isEmpty() || cur.endsWith("\n")) "" else "\n"
+                                    val next = "$cur$prefix## "
+                                    bodyField = TextFieldValue(next, TextRange(next.length))
+                                    onBodyChange(next)
+                                }) { Text("+ Heading") }
+                            }
+                        }
+                        1 -> {
+                            MementoCard {
+                                MementoMarkdownText(
+                                    text = bodyField.text.ifBlank { "_Empty note_" },
+                                    onToggleCheckboxLine = { lineIdx ->
+                                        val toggled = toggleMarkdownCheckboxAtLine(bodyField.text, lineIdx)
+                                        bodyField = TextFieldValue(toggled, TextRange(toggled.length))
+                                        onBodyChange(toggled)
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                        else -> {
+                            val lines = bodyField.text.lines()
+                            MementoCard(contentPadding = false) {
+                                lines.forEachIndexed { idx, line ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = LifeOsSpacing.md, end = LifeOsSpacing.xs, top = LifeOsSpacing.xs, bottom = LifeOsSpacing.xs),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = line.ifBlank { " " },
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        IconButton(
+                                            enabled = idx > 0,
+                                            onClick = {
+                                                val mutable = lines.toMutableList()
+                                                val tmp = mutable[idx - 1]
+                                                mutable[idx - 1] = mutable[idx]
+                                                mutable[idx] = tmp
+                                                val next = mutable.joinToString("\n")
+                                                bodyField = TextFieldValue(next, TextRange(next.length))
+                                                onBodyChange(next)
+                                            },
+                                        ) {
+                                            Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Move up")
+                                        }
+                                        IconButton(
+                                            enabled = idx < lines.lastIndex,
+                                            onClick = {
+                                                val mutable = lines.toMutableList()
+                                                val tmp = mutable[idx + 1]
+                                                mutable[idx + 1] = mutable[idx]
+                                                mutable[idx] = tmp
+                                                val next = mutable.joinToString("\n")
+                                                bodyField = TextFieldValue(next, TextRange(next.length))
+                                                onBodyChange(next)
+                                            },
+                                        ) {
+                                            Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move down")
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     var newTagText by remember { mutableStateOf("") }
@@ -283,13 +369,6 @@ fun NoteDetailScreen(
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
                         )
-                    }
-                    Button(
-                        onClick = onSave,
-                        enabled = state.body.isNotBlank() && !state.isSaving,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(if (state.isSaving) "Saving..." else "Save changes")
                     }
 
                     // Graph links
@@ -383,7 +462,6 @@ private fun NoteDetailLightPreview() {
             onBack = {},
             onTitleChange = {},
             onBodyChange = {},
-            onSave = {},
             onTogglePin = {},
             onDelete = {},
         )

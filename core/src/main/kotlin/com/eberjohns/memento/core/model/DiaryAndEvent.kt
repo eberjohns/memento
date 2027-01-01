@@ -33,6 +33,8 @@ data class Event(
     val location: String?,
     val notes: String?,
     val attachmentUri: String? = null,
+    val comments: String? = null,
+    val extraPhotos: String? = null,
 )
 
 data class Reminder(

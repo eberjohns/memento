@@ -52,6 +52,7 @@ object FocusTimerManager {
         subjectId: String,
         title: String,
         minutes: Int,
+        initialRemainingSec: Int? = null,
     ) {
         val intent = Intent(context, FocusTimerService::class.java).apply {
             action = FocusTimerService.ACTION_START
@@ -59,6 +60,9 @@ object FocusTimerManager {
             putExtra(FocusTimerService.EXTRA_SUBJECT_ID, subjectId)
             putExtra(FocusTimerService.EXTRA_TITLE, title)
             putExtra(FocusTimerService.EXTRA_MINUTES, minutes.coerceAtLeast(1))
+            if (initialRemainingSec != null && initialRemainingSec > 0) {
+                putExtra(FocusTimerService.EXTRA_INITIAL_SECONDS, initialRemainingSec)
+            }
         }
         context.startForegroundService(intent)
     }
@@ -86,7 +90,8 @@ class FocusTimerService : Service() {
                 val subjectId = intent.getStringExtra(EXTRA_SUBJECT_ID) ?: ""
                 val title = intent.getStringExtra(EXTRA_TITLE) ?: "Focus Timer"
                 val minutes = intent.getIntExtra(EXTRA_MINUTES, 30).coerceAtLeast(1)
-                startCountdown(subjectType, subjectId, title, minutes)
+                val initialSec = intent.getIntExtra(EXTRA_INITIAL_SECONDS, minutes * 60).coerceAtLeast(1)
+                startCountdown(subjectType, subjectId, title, minutes, initialSec)
             }
             ACTION_STOP -> {
                 stopAndRecord()
@@ -100,12 +105,13 @@ class FocusTimerService : Service() {
         subjectId: String,
         title: String,
         minutes: Int,
+        initialSec: Int = minutes * 60,
     ) {
         timerJob?.cancel()
         stopAlarmSound()
         ensureChannels()
 
-        val totalSec = minutes * 60
+        val totalSec = initialSec.coerceAtLeast(1)
         FocusTimerManager.update(
             FocusTimerState(
                 isRunning = true,
@@ -155,6 +161,7 @@ class FocusTimerService : Service() {
             )
         )
         logMinutesToRepository(subjectType, subjectId, title, minutes)
+        saveRemainingToRepository(subjectType, subjectId, null)
         playAlarmSound()
         val nm = getSystemService(NotificationManager::class.java)
         nm.notify(NOTIFICATION_ID, buildAlarmNotification(title, minutes))
@@ -169,10 +176,30 @@ class FocusTimerService : Service() {
         if (current.isRunning && current.elapsedSeconds > 0 && !wasRinging) {
             val mins = ((current.elapsedSeconds + 30) / 60).coerceAtLeast(1)
             logMinutesToRepository(current.subjectType, current.subjectId, current.title, mins)
+            saveRemainingToRepository(
+                current.subjectType,
+                current.subjectId,
+                current.remainingSeconds.takeIf { it > 0 },
+            )
         }
         FocusTimerManager.update(FocusTimerState())
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    private fun saveRemainingToRepository(subjectType: String, subjectId: String, remainingSec: Int?) {
+        if (subjectId.isBlank()) return
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching {
+                val repo = GlobalContext.getOrNull()?.get<PlanRepository>() ?: return@runCatching
+                if (subjectType == "habit") {
+                    repo.saveHabitTimerRemaining(subjectId, remainingSec, today)
+                } else if (subjectType == "checklist_item") {
+                    repo.saveChecklistTimerRemaining(subjectId, remainingSec, today)
+                }
+            }
+        }
     }
 
     private fun logMinutesToRepository(
@@ -290,6 +317,7 @@ class FocusTimerService : Service() {
         const val EXTRA_SUBJECT_ID = "subject_id"
         const val EXTRA_TITLE = "title"
         const val EXTRA_MINUTES = "minutes"
+        const val EXTRA_INITIAL_SECONDS = "initial_seconds"
         private const val CHANNEL_PROGRESS = "memento_timer_progress"
         private const val CHANNEL_ALARM = "memento_timer_alarm"
         private const val NOTIFICATION_ID = 4201

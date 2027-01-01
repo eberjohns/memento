@@ -61,6 +61,33 @@ interface PlanDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertHabit(habit: HabitEntity)
 
+    @Query(
+        """
+        UPDATE habits
+        SET title = :title, target_minutes = :targetMinutes, updated_at = :updatedAt, device_id = :deviceId, rev = rev + 1
+        WHERE id = :id
+        """
+    )
+    suspend fun updateHabit(id: String, title: String, targetMinutes: Int?, updatedAt: Long, deviceId: String)
+
+    @Query(
+        """
+        UPDATE habits
+        SET deleted_at = :deletedAt, updated_at = :updatedAt, device_id = :deviceId, rev = rev + 1
+        WHERE id = :id
+        """
+    )
+    suspend fun softDeleteHabit(id: String, deletedAt: Long, updatedAt: Long, deviceId: String)
+
+    @Query(
+        """
+        UPDATE habits
+        SET timer_remaining_sec = :remainingSec, timer_date = :timerDate, updated_at = :updatedAt, device_id = :deviceId, rev = rev + 1
+        WHERE id = :id
+        """
+    )
+    suspend fun updateHabitTimer(id: String, remainingSec: Int?, timerDate: String?, updatedAt: Long, deviceId: String)
+
     @Query("SELECT * FROM checklists WHERE deleted_at IS NULL ORDER BY created_at ASC")
     fun observeChecklists(): Flow<List<ChecklistEntity>>
 
@@ -101,10 +128,22 @@ interface PlanDao {
         """
         UPDATE checklist_items
         SET deleted_at = :deletedAt, updated_at = :updatedAt, device_id = :deviceId, rev = rev + 1
-        WHERE id = :id
+        WHERE id = :id OR parent_id = :id
         """
     )
     suspend fun softDeleteChecklistItem(id: String, deletedAt: Long, updatedAt: Long, deviceId: String)
+
+    @Query("SELECT * FROM checklist_items WHERE parent_id = :parentId AND deleted_at IS NULL")
+    suspend fun getChildChecklistItems(parentId: String): List<ChecklistItemEntity>
+
+    @Query(
+        """
+        UPDATE checklist_items
+        SET timer_remaining_sec = :remainingSec, timer_date = :timerDate, updated_at = :updatedAt, device_id = :deviceId, rev = rev + 1
+        WHERE id = :id
+        """
+    )
+    suspend fun updateChecklistItemTimer(id: String, remainingSec: Int?, timerDate: String?, updatedAt: Long, deviceId: String)
 
     @Query(
         """
@@ -224,6 +263,24 @@ interface EventDao {
         """
     )
     suspend fun softDelete(id: String, deletedAt: Long, updatedAt: Long, deviceId: String)
+
+    @Query(
+        """
+        UPDATE events
+        SET comments = :comments, updated_at = :updatedAt, device_id = :deviceId, rev = rev + 1
+        WHERE id = :id
+        """
+    )
+    suspend fun updateComments(id: String, comments: String?, updatedAt: Long, deviceId: String)
+
+    @Query(
+        """
+        UPDATE events
+        SET extra_photos = :extraPhotos, updated_at = :updatedAt, device_id = :deviceId, rev = rev + 1
+        WHERE id = :id
+        """
+    )
+    suspend fun updateExtraPhotos(id: String, extraPhotos: String?, updatedAt: Long, deviceId: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertReminder(reminder: ReminderEntity)

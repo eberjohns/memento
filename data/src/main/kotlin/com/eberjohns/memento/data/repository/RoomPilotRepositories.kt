@@ -186,7 +186,7 @@ class RoomPlanRepository(
         return entity.toDomain()
     }
 
-    override suspend fun addChecklistItem(checklistId: String, text: String): ChecklistItem {
+    override suspend fun addChecklistItem(checklistId: String, text: String, parentId: String?): ChecklistItem {
         val now = clock.nowEpochMs()
         val pos = dao.maxChecklistPosition(checklistId) + 1
         val entity = ChecklistItemEntity(
@@ -202,9 +202,53 @@ class RoomPlanRepository(
             text = text.trim(),
             position = pos,
             checkedAt = null,
+            parentId = parentId,
         )
         dao.insertChecklistItem(entity)
         return entity.toDomain()
+    }
+
+    override suspend fun updateHabit(habitId: String, title: String, targetMinutes: Int?) {
+        val now = clock.nowEpochMs()
+        dao.updateHabit(
+            id = habitId,
+            title = title.trim(),
+            targetMinutes = targetMinutes,
+            updatedAt = now,
+            deviceId = deviceIdProvider.getOrCreateDeviceId(),
+        )
+    }
+
+    override suspend fun softDeleteHabit(habitId: String) {
+        val now = clock.nowEpochMs()
+        dao.softDeleteHabit(
+            id = habitId,
+            deletedAt = now,
+            updatedAt = now,
+            deviceId = deviceIdProvider.getOrCreateDeviceId(),
+        )
+    }
+
+    override suspend fun saveHabitTimerRemaining(habitId: String, remainingSec: Int?, localDate: String) {
+        val now = clock.nowEpochMs()
+        dao.updateHabitTimer(
+            id = habitId,
+            remainingSec = remainingSec,
+            timerDate = if (remainingSec != null) localDate else null,
+            updatedAt = now,
+            deviceId = deviceIdProvider.getOrCreateDeviceId(),
+        )
+    }
+
+    override suspend fun saveChecklistTimerRemaining(itemId: String, remainingSec: Int?, localDate: String) {
+        val now = clock.nowEpochMs()
+        dao.updateChecklistItemTimer(
+            id = itemId,
+            remainingSec = remainingSec,
+            timerDate = if (remainingSec != null) localDate else null,
+            updatedAt = now,
+            deviceId = deviceIdProvider.getOrCreateDeviceId(),
+        )
     }
 
     override suspend fun updateChecklistItemText(itemId: String, text: String) {
@@ -289,6 +333,20 @@ class RoomPlanRepository(
                     voidedAt = null,
                 )
             )
+        }
+
+        val parentId = item.parentId
+        if (parentId != null) {
+            val siblings = dao.getChildChecklistItems(parentId)
+            val allChecked = siblings.isNotEmpty() && siblings.all {
+                if (it.id == itemId) nextChecked != null else it.checkedAt != null
+            }
+            val parent = dao.getChecklistItem(parentId)
+            if (parent != null && allChecked && parent.checkedAt == null) {
+                dao.setChecklistItemChecked(parentId, now, updatedAt = now, deviceId = deviceId)
+            } else if (parent != null && !allChecked && parent.checkedAt != null) {
+                dao.setChecklistItemChecked(parentId, null, updatedAt = now, deviceId = deviceId)
+            }
         }
     }
 }
@@ -447,6 +505,32 @@ class RoomEventRepository(
         val now = clock.nowEpochMs()
         eventDao.softDelete(id, deletedAt = now, updatedAt = now, deviceId = deviceIdProvider.getOrCreateDeviceId())
         eventDao.cancelRemindersForSubject(id)
+    }
+
+    override suspend fun addEventComment(id: String, comment: String) {
+        if (comment.isBlank()) return
+        val ev = eventDao.getEventById(id) ?: return
+        val existing = ev.comments.orEmpty()
+        val updated = if (existing.isBlank()) comment.trim() else "$existing\n${comment.trim()}"
+        eventDao.updateComments(
+            id = id,
+            comments = updated,
+            updatedAt = clock.nowEpochMs(),
+            deviceId = deviceIdProvider.getOrCreateDeviceId(),
+        )
+    }
+
+    override suspend fun addEventPhoto(id: String, photoPath: String) {
+        if (photoPath.isBlank()) return
+        val ev = eventDao.getEventById(id) ?: return
+        val current = ev.extraPhotos?.split("\n")?.filter { it.isNotBlank() }.orEmpty()
+        val updated = (current + photoPath).distinct().joinToString("\n")
+        eventDao.updateExtraPhotos(
+            id = id,
+            extraPhotos = updated,
+            updatedAt = clock.nowEpochMs(),
+            deviceId = deviceIdProvider.getOrCreateDeviceId(),
+        )
     }
 
     override suspend fun getPendingReminders(): List<Reminder> =

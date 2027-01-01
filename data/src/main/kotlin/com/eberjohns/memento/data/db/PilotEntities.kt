@@ -75,6 +75,8 @@ data class HabitEntity(
     val schedule: String,
     @ColumnInfo(name = "target_minutes") val targetMinutes: Int?,
     val active: Boolean,
+    @ColumnInfo(name = "timer_remaining_sec") val timerRemainingSec: Int? = null,
+    @ColumnInfo(name = "timer_date") val timerDate: String? = null,
     val details: String,
 ) {
     fun toDomain(): Habit = Habit(
@@ -89,6 +91,8 @@ data class HabitEntity(
         title = title,
         targetMinutes = targetMinutes,
         active = active,
+        timerRemainingSec = timerRemainingSec,
+        timerDate = timerDate,
     )
 }
 
@@ -149,6 +153,9 @@ data class ChecklistItemEntity(
     val text: String,
     val position: Int,
     @ColumnInfo(name = "checked_at") val checkedAt: Long?,
+    @ColumnInfo(name = "parent_id") val parentId: String? = null,
+    @ColumnInfo(name = "timer_remaining_sec") val timerRemainingSec: Int? = null,
+    @ColumnInfo(name = "timer_date") val timerDate: String? = null,
 ) {
     fun toDomain(): ChecklistItem = ChecklistItem(
         id = id,
@@ -163,6 +170,9 @@ data class ChecklistItemEntity(
         text = text,
         position = position,
         checkedAt = checkedAt,
+        parentId = parentId,
+        timerRemainingSec = timerRemainingSec,
+        timerDate = timerDate,
     )
 }
 
@@ -265,6 +275,8 @@ data class EventEntity(
     val location: String?,
     val notes: String?,
     @ColumnInfo(name = "attachment_uri") val attachmentUri: String? = null,
+    val comments: String? = null,
+    @ColumnInfo(name = "extra_photos") val extraPhotos: String? = null,
     val details: String,
 ) {
     fun toDomain(): Event = Event(
@@ -287,6 +299,8 @@ data class EventEntity(
         location = location,
         notes = notes,
         attachmentUri = attachmentUri,
+        comments = comments,
+        extraPhotos = extraPhotos,
     )
 }
 

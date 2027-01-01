@@ -34,11 +34,15 @@ interface PlanRepository {
     fun observeChecklists(): Flow<List<Checklist>>
     fun observeChecklistItems(checklistId: String): Flow<List<ChecklistItem>>
     suspend fun createHabit(title: String, targetMinutes: Int? = null): Habit
+    suspend fun updateHabit(habitId: String, title: String, targetMinutes: Int?)
+    suspend fun softDeleteHabit(habitId: String)
+    suspend fun saveHabitTimerRemaining(habitId: String, remainingSec: Int?, localDate: String)
     suspend fun toggleHabitForDate(habitId: String, localDate: String, minutes: Int? = null)
     suspend fun createChecklist(title: String, kind: String = "daily"): Checklist
-    suspend fun addChecklistItem(checklistId: String, text: String): ChecklistItem
+    suspend fun addChecklistItem(checklistId: String, text: String, parentId: String? = null): ChecklistItem
     suspend fun updateChecklistItemText(itemId: String, text: String)
     suspend fun softDeleteChecklistItem(itemId: String)
+    suspend fun saveChecklistTimerRemaining(itemId: String, remainingSec: Int?, localDate: String)
     suspend fun toggleChecklistItem(itemId: String, localDate: String)
     suspend fun recordTimedCompletion(
         subjectType: String,
@@ -72,6 +76,8 @@ interface EventRepository {
     ): Event
     suspend fun updateEventStatus(id: String, status: String)
     suspend fun rescheduleEvent(id: String, newStartAt: Long, reminderMinutesBefore: Int? = 30)
+    suspend fun addEventComment(id: String, comment: String)
+    suspend fun addEventPhoto(id: String, photoPath: String)
     suspend fun softDeleteEvent(id: String)
     suspend fun getPendingReminders(): List<Reminder>
     suspend fun markReminderFired(id: String)
