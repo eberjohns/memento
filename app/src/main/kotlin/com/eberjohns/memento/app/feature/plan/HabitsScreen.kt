@@ -41,7 +41,9 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -110,6 +112,8 @@ fun HabitsScreen(
     var newHabitTitle by remember { mutableStateOf("") }
     var newHabitMinutesText by remember { mutableStateOf("") }
     var newChecklistItem by remember { mutableStateOf("") }
+    var activeSubParentId by remember { mutableStateOf<String?>(null) }
+    var newSubItemDraft by remember { mutableStateOf("") }
     var editingHabit by remember { mutableStateOf<Habit?>(null) }
     var editingItem by remember { mutableStateOf<ChecklistItem?>(null) }
 
@@ -206,7 +210,10 @@ fun HabitsScreen(
                     val remainingToday = if (habit.timerDate == state.todayDate) habit.timerRemainingSec else null
                     val defaultMins = habit.targetMinutes ?: 30
 
-                    SwipeDeleteContainer(onDelete = { onDeleteHabit(habit.id) }) {
+                    SwipeDeleteContainer(
+                        itemKey = habit.id,
+                        onDelete = { onDeleteHabit(habit.id) },
+                    ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -339,6 +346,10 @@ fun HabitsScreen(
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onToggleChecklistItem(parentItem.id)
                         },
+                        onAddSubItem = {
+                            activeSubParentId = if (activeSubParentId == parentItem.id) null else parentItem.id
+                            newSubItemDraft = ""
+                        },
                         onEdit = { editingItem = parentItem },
                         onDelete = { onDeleteChecklistItem(parentItem.id) },
                         onStartTimer = { mins, rem ->
@@ -362,6 +373,7 @@ fun HabitsScreen(
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onToggleChecklistItem(sub.id)
                             },
+                            onAddSubItem = null,
                             onEdit = { editingItem = sub },
                             onDelete = { onDeleteChecklistItem(sub.id) },
                             onStartTimer = { mins, rem ->
@@ -375,6 +387,45 @@ fun HabitsScreen(
                                 )
                             },
                         )
+                        AppleInsetDivider()
+                    }
+                    if (activeSubParentId == parentItem.id) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 36.dp, end = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TextField(
+                                value = newSubItemDraft,
+                                onValueChange = { newSubItemDraft = it },
+                                placeholder = { Text("New sub-item...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(
+                                    onDone = {
+                                        if (newSubItemDraft.isNotBlank()) {
+                                            onAddChecklistItem(newSubItemDraft, parentItem.id)
+                                            newSubItemDraft = ""
+                                        }
+                                    },
+                                ),
+                                colors = transparentColors,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                onClick = {
+                                    if (newSubItemDraft.isNotBlank()) {
+                                        onAddChecklistItem(newSubItemDraft, parentItem.id)
+                                        newSubItemDraft = ""
+                                    } else {
+                                        activeSubParentId = null
+                                    }
+                                },
+                            ) {
+                                Text(if (newSubItemDraft.isNotBlank()) "Add" else "Done")
+                            }
+                        }
                         AppleInsetDivider()
                     }
                 }
@@ -579,6 +630,7 @@ private fun ChecklistItemRow(
     isSubItem: Boolean,
     todayDate: String,
     onToggle: () -> Unit,
+    onAddSubItem: (() -> Unit)?,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onStartTimer: (Int, Int?) -> Unit,
@@ -586,7 +638,7 @@ private fun ChecklistItemRow(
     val checked = item.checkedAt != null
     val remainingToday = if (item.timerDate == todayDate) item.timerRemainingSec else null
 
-    SwipeDeleteContainer(onDelete = onDelete) {
+    SwipeDeleteContainer(itemKey = item.id, onDelete = onDelete) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -599,7 +651,7 @@ private fun ChecklistItemRow(
                     end = 4.dp,
                 ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             AppleCheckCircle(
                 checked = checked,
@@ -623,6 +675,11 @@ private fun ChecklistItemRow(
                     Text("▶ %d:%02d".format(remainingToday / 60, remainingToday % 60))
                 }
             }
+            if (!isSubItem && onAddSubItem != null) {
+                TextButton(onClick = onAddSubItem) {
+                    Text("+ Sub", style = MaterialTheme.typography.labelSmall)
+                }
+            }
             IconButton(onClick = onEdit) {
                 Icon(
                     imageVector = Icons.Default.Edit,
@@ -638,39 +695,40 @@ private fun ChecklistItemRow(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SwipeDeleteContainer(
+    itemKey: String,
     onDelete: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val dismissState = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            if (value == SwipeToDismissBoxValue.EndToStart) {
+    key(itemKey) {
+        val dismissState = rememberSwipeToDismissBoxState(
+            positionalThreshold = { totalDistance -> totalDistance * 0.35f },
+        )
+        LaunchedEffect(dismissState.currentValue) {
+            if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
                 onDelete()
-                true
-            } else {
-                false
             }
-        },
-    )
-    SwipeToDismissBox(
-        state = dismissState,
-        enableDismissFromStartToEnd = false,
-        backgroundContent = {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.error)
-                    .padding(horizontal = 20.dp),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Delete",
-                    tint = Color.White,
-                )
-            }
-        },
-        content = { content() },
-    )
+        }
+        SwipeToDismissBox(
+            state = dismissState,
+            enableDismissFromStartToEnd = false,
+            backgroundContent = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.error)
+                        .padding(horizontal = 20.dp),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Delete",
+                        tint = Color.White,
+                    )
+                }
+            },
+            content = { content() },
+        )
+    }
 }
 
 @Composable
